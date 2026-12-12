@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "ignorePatterns": [
+    ".agents/skills/modern-web-guidance/**",
+    ".agents/skills/ui-sdk/**",
+    "dist/**",
+    "file-routes.d.ts",
+    "solid-env.d.ts",
+    "pnpm-lock.yaml"
+  ]
+}

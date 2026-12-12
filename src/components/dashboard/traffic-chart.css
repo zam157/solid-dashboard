@@ -1,0 +1,89 @@
+[data-series='views'] {
+  color: var(--chart-1);
+}
+
+[data-series='visitors'] {
+  color: var(--chart-2);
+}
+
+.chart-dot {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.traffic-chart {
+  padding: 0.75rem 2rem 1.125rem 3.625rem;
+}
+
+.chart-plot {
+  block-size: clamp(10rem, 21cqi, 14rem);
+}
+
+.chart-guide {
+  position: relative;
+  border-top: 1px dashed var(--border);
+}
+
+.chart-guide span {
+  position: absolute;
+  right: calc(100% + 0.875rem);
+  transform: translateY(-50%);
+}
+
+.chart-dates {
+  margin-inline: -1rem;
+}
+
+.chart-plot:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+.chart-cursor,
+.chart-tooltip {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+.chart-plot:is(:hover, :focus-within) :is(.chart-cursor, .chart-tooltip) {
+  display: block;
+}
+
+.chart-cursor {
+  inset-block: 0;
+  border-left: 1px dashed var(--muted-foreground);
+}
+
+.chart-cursor .chart-dot {
+  position: absolute;
+  transform: translate(-55%, -50%);
+  outline: 2px solid var(--card);
+}
+
+.chart-tooltip {
+  top: 0.25rem;
+  left: clamp(0px, calc(var(--cursor) + 0.875rem), 100% - 9.25rem);
+  inline-size: 9.25rem;
+  padding: 0.75rem;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 20px #0003;
+}
+
+.chart-tooltip[data-left] {
+  left: clamp(0px, calc(var(--cursor) - 10.125rem), 100% - 9.25rem);
+}
+
+@container (width < 32rem) {
+  .traffic-chart {
+    padding-inline: 2.75rem 1.5rem;
+  }
+  .chart-dates span:nth-child(even) {
+    display: none;
+  }
+}
