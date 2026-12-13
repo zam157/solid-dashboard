@@ -87,7 +87,21 @@
   color: var(--destructive);
 }
 
+.report-actions .period-picker {
+  outline: 1px solid var(--input);
+  outline-offset: -1px;
+}
+
+.report-actions :is(.button, .period-picker button) {
+  min-block-size: 2rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
 .period-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 1.875rem;
   padding-inline: 0.625rem;
   color: var(--muted-foreground);

@@ -73,7 +73,7 @@ pnpm dev
 
 ## 样式与检查
 
-- UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。Neutral 配色和 `.dark` 变量集中在 `src/theme.css`，复杂选择器写在普通 CSS 中。
+- UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。Neutral 配色集中在 `src/theme.css`。顶栏可选择亮色、暗色或跟随系统，默认暗色。选择保存在当前浏览器的 `dashboard-theme` Cookie 中。跟随系统时由 CSS 的 `color-scheme` 和 `light-dark()` 实时匹配系统偏好。
 - `pnpm lint` 运行 Oxlint，包含 Solid 2 规则和禁止行尾分号的 `@stylistic/semi`。
 - `pnpm format` 用 Oxfmt 整理代码，`pnpm format:check` 验证格式。生成的路由和环境类型随模板工具再生成。
 - `pnpm check` 依次运行 lint、格式检查、类型检查和测试。

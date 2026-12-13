@@ -1,0 +1,35 @@
+.tooltip {
+  max-inline-size: min(20rem, 100vw - 1rem);
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.tooltip-arrow[data-side='top'] {
+  bottom: -0.25rem;
+}
+
+.tooltip-arrow[data-side='bottom'] {
+  top: -0.25rem;
+}
+
+.tooltip-arrow[data-side='left'] {
+  right: -0.25rem;
+}
+
+.tooltip-arrow[data-side='right'] {
+  left: -0.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tooltip:not([data-instant]) {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity 100ms ease-out,
+      scale 100ms ease-out;
+  }
+
+  .tooltip:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    scale: 0.96;
+  }
+}

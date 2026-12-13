@@ -5,7 +5,7 @@ export default function PeriodPicker(props: { days: number; onChange: (days: num
   return (
     <SegmentedControl
       aria-label="访问统计范围"
-      class="period-picker inline-flex rounded-md border border-input"
+      class="period-picker inline-flex rounded-lg"
       value={String(props.days)}
       onValueChange={(value) => {
         if (value) props.onChange(Number(value))

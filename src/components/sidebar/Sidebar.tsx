@@ -11,6 +11,16 @@ import {
 import { For, Loading, Show, createSignal, createUniqueId, onSettled } from 'solid-js'
 import type { ParentProps } from 'solid-js'
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '../DropdownMenu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip'
 import './sidebar.css'
 
 export interface SidebarLink {
@@ -32,49 +42,102 @@ export interface SidebarGroup {
 
 interface SidebarProps {
   brand: SidebarIdentityLink
-  account: SidebarIdentityLink
+  account: SidebarIdentityLink & { onLogout: () => Promise<void> }
   groups: readonly SidebarGroup[]
   navigationLabel: string
   toolbar?: JSX.Element
 }
 
-type NavigateHandler = JSX.EventHandler<HTMLAnchorElement, MouseEvent>
+type NavigateHandler = (event: MouseEvent) => void
 
-function SidebarIdentity(props: {
-  link: SidebarIdentityLink
-  account?: boolean
-  onNavigate?: NavigateHandler
-}) {
+function IdentityContent(props: { link: SidebarIdentityLink }) {
+  return (
+    <>
+      <span class="sidebar-identity-icon" aria-hidden="true">
+        {props.link.icon()}
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate font-semibold">{props.link.label}</span>
+        <span class="sidebar-identity-detail block truncate">{props.link.detail}</span>
+      </span>
+    </>
+  )
+}
+
+function SidebarIdentity(props: { link: SidebarIdentityLink; onNavigate?: NavigateHandler }) {
   return (
     <a
-      class={[
-        'sidebar-identity flex min-w-0 items-center gap-2',
-        { 'sidebar-account': props.account },
-      ]}
+      class="sidebar-identity flex min-w-0 items-center gap-2"
       href={props.link.href}
       title={props.link.label}
       aria-label={props.link.accessibleLabel ?? props.link.label}
       onClick={(event) => props.onNavigate?.(event)}
     >
-      <span class="sidebar-identity-icon" aria-hidden="true">
-        {props.link.icon()}
-      </span>
-      <span class="sidebar-label min-w-0">
-        <span class="block truncate font-semibold">{props.link.label}</span>
-        <span class="sidebar-identity-detail block truncate">{props.link.detail}</span>
-      </span>
-      <Show when={props.account}>
+      <IdentityContent link={props.link} />
+    </a>
+  )
+}
+
+function AccountMenu(props: { account: SidebarProps['account']; onNavigate?: NavigateHandler }) {
+  const [failed, setFailed] = createSignal(false)
+  async function logout() {
+    setFailed(false)
+    try {
+      await props.account.onLogout()
+    } catch (error) {
+      setFailed(true)
+      throw error
+    }
+  }
+
+  return (
+    <DropdownMenu onOpenChange={() => setFailed(false)}>
+      <DropdownMenuTrigger
+        class="sidebar-identity sidebar-account flex w-full min-w-0 items-center gap-2 text-left"
+        aria-label={`账号菜单，${props.account.label}`}
+      >
+        <IdentityContent link={props.account} />
         <span
-          class="sidebar-identity-chevron i-lucide-chevron-right size-3.5 shrink-0"
+          class="sidebar-identity-chevron i-lucide-chevrons-up-down size-4 shrink-0"
           aria-hidden="true"
         />
-      </Show>
-    </a>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        class="sidebar-account-menu"
+        side={props.onNavigate ? 'top' : 'right'}
+        align={props.onNavigate ? 'start' : 'end'}
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuLabel class="sidebar-account flex items-center gap-2 px-2 py-1.5">
+            <IdentityContent link={props.account} />
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            render={(item) => <a {...item} href={props.account.href} />}
+            onClick={(event) => props.onNavigate?.(event)}
+          >
+            <span class="muted i-lucide-circle-user-round size-4" aria-hidden="true" />
+            我的账号
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={logout}>
+          <span class="muted i-lucide-log-out size-4" aria-hidden="true" />
+          退出登录
+        </DropdownMenuItem>
+        <Show when={failed()}>
+          <p class="field-error px-2 py-1" role="alert">
+            退出失败，请重试
+          </p>
+        </Show>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
 function SidebarNavigation(props: {
   id?: string
+  collapsed?: boolean
   label: string
   groups: readonly SidebarGroup[]
   onNavigate?: NavigateHandler
@@ -96,24 +159,28 @@ function SidebarNavigation(props: {
                 <For each={group().items} keyed={(item) => String(item.href)}>
                   {(item) => (
                     <li class="min-w-0">
-                      <a
-                        class="sidebar-link flex min-w-0 items-center gap-2"
-                        href={item().href}
-                        title={item().label}
-                        aria-label={item().label}
-                        onClick={(event) => props.onNavigate?.(event)}
-                      >
-                        <span class="sidebar-link-icon" aria-hidden="true">
-                          {item().icon()}
-                        </span>
-                        <span class="sidebar-label flex-1 truncate">{item().label}</span>
-                        <Show when={group().chevrons}>
-                          <span
-                            class="sidebar-link-chevron i-lucide-chevron-right size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        </Show>
-                      </a>
+                      <Tooltip disabled={!props.collapsed} type="label">
+                        <TooltipTrigger
+                          class="sidebar-link flex min-w-0 items-center gap-2"
+                          render={(link) => <a {...link} href={item().href} />}
+                          aria-label={item().label}
+                          onClick={(event) => props.onNavigate?.(event)}
+                        >
+                          <span class="sidebar-link-icon" aria-hidden="true">
+                            {item().icon()}
+                          </span>
+                          <span class="sidebar-label flex-1 truncate">{item().label}</span>
+                          <Show when={group().chevrons}>
+                            <span
+                              class="sidebar-link-chevron i-lucide-chevron-right size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                          </Show>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" sideOffset={12}>
+                          {item().label}
+                        </TooltipContent>
+                      </Tooltip>
                     </li>
                   )}
                 </For>
@@ -167,13 +234,30 @@ export function Sidebar(props: ParentProps<SidebarProps>) {
         <div class="sidebar-scroll flex-1">
           <SidebarNavigation
             id={navigationId}
+            collapsed={collapsed()}
             label={props.navigationLabel}
             groups={props.groups}
           />
         </div>
         <footer class="sidebar-footer">
           <Loading>
-            <SidebarIdentity link={props.account} account />
+            <Show
+              when={ready()}
+              fallback={
+                <>
+                  <SidebarIdentity link={props.account} />
+                  <noscript>
+                    <form action="/api/logout" method="post">
+                      <button class="button button-secondary button-sm" type="submit">
+                        退出登录
+                      </button>
+                    </form>
+                  </noscript>
+                </>
+              }
+            >
+              <AccountMenu account={props.account} />
+            </Show>
           </Loading>
         </footer>
       </aside>
@@ -215,7 +299,7 @@ export function Sidebar(props: ParentProps<SidebarProps>) {
                 </div>
                 <footer class="sidebar-footer">
                   <Loading>
-                    <SidebarIdentity link={props.account} account onNavigate={closeOnNavigate} />
+                    <AccountMenu account={props.account} onNavigate={closeOnNavigate} />
                   </Loading>
                 </footer>
               </DrawerContent>

@@ -106,6 +106,7 @@
   border-radius: calc(var(--radius) * 0.8);
 }
 
+.sidebar-identity[data-open],
 .sidebar-identity:hover,
 .sidebar-action:hover,
 .sidebar-link:hover,
@@ -128,6 +129,10 @@
   flex: none;
   min-block-size: 3rem;
   margin-block-start: 0.25rem;
+}
+
+.sidebar-account-menu {
+  inline-size: max(14rem, var(--anchor-width));
 }
 
 .sidebar-account .member-avatar {
@@ -203,7 +208,7 @@
     min-inline-size: 0;
   }
 
-  .sidebar-desktop :is(.sidebar-label, .sidebar-label > span) {
+  .sidebar-desktop :is(.sidebar-label, .sidebar-identity .truncate) {
     text-overflow: clip;
   }
 

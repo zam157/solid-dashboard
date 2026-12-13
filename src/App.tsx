@@ -5,7 +5,7 @@ import { useRouteMatches } from '@solidjs/router'
 import { createMemo, createSignal, onSettled, Show, type ParentProps } from 'solid-js'
 import { env } from 'virtual:solid-env/client'
 
-import { SubmitForm } from './components/AccountForm'
+import ThemeToggle from './components/ThemeToggle'
 import WorkspaceTabs from './components/workspace/WorkspaceTabs'
 import MemberAvatar from './components/MemberAvatar'
 import { Sidebar, type SidebarGroup } from './components/sidebar/Sidebar'
@@ -89,6 +89,11 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
       }))
     return items.length ? [navigation, { label: '团队成员', items }] : [navigation]
   })
+  async function logout() {
+    await submit('/api/logout', new FormData())
+    switchSession()
+  }
+
   async function save(fields: FormData) {
     const next: Workspace = await submit('/api/manage', fields)
     if (next.actor.scope !== actor().scope) return switchSession()
@@ -114,7 +119,8 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
         account={{
           href: can(actor(), 'users.read') ? paths.users(actor().id) : paths(),
           label: actor().name,
-          detail: actor().role.name,
+          detail: actor().email,
+          onLogout: logout,
           icon: () => <MemberAvatar name={actor().name} />,
         }}
         toolbar={
@@ -128,9 +134,7 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
                 {allowed() ? (current()?.label ?? '未找到页面') : '无权访问'}
               </span>
             </div>
-            <div class="ml-auto shrink-0">
-              <SubmitForm path="/api/logout" label="退出登录" compact secondary />
-            </div>
+            <ThemeToggle />
           </>
         }
       >

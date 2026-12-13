@@ -57,7 +57,6 @@ export function SubmitForm(
     onSave?: (form: FormData) => Promise<void>
     wide?: boolean
     secondary?: boolean
-    compact?: boolean
     onPending?: (value: boolean) => void
     dialog?: boolean
   }>,
@@ -68,7 +67,7 @@ export function SubmitForm(
   const [saved, setSaved] = createSignal(false)
   return (
     <form
-      class={props.compact ? 'flex items-center gap-2' : 'grid gap-3'}
+      class="grid gap-3"
       method="post"
       action={props.path}
       onInput={() => setSaved(false)}
@@ -117,13 +116,13 @@ export function SubmitForm(
           class={[
             'button gap-2',
             props.secondary ? 'button-secondary' : 'button-primary',
-            { 'button-sm': props.compact, 'w-full': props.wide },
+            { 'w-full': props.wide },
           ]}
           disabled={pending()}
         >
           {pending() ? '处理中…' : props.label}
         </Button>
-        <Show when={saved() && !props.compact}>
+        <Show when={saved()}>
           <span class="muted text-xs" role="status">
             已保存
           </span>

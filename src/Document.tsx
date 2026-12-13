@@ -1,10 +1,11 @@
 import { HydrationScript } from '@solidjs/web'
 import type { ParentProps } from 'solid-js'
 import { env } from 'virtual:solid-env/client'
+import { getTheme } from './lib/theme'
 
 export default function Document(props: ParentProps) {
   return (
-    <html class="dark" lang="zh-CN">
+    <html data-theme={getTheme()} lang="zh-CN">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

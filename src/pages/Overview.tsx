@@ -46,7 +46,7 @@ export default function Overview() {
   return (
     <div class="overview grid grid-cols-1 gap-4">
       <PageHeader title="工作区概览">
-        <div class="report-actions flex items-center gap-2">
+        <div class="report-actions flex items-stretch gap-2">
           <PeriodPicker days={days()} onChange={setDays} />
           <a
             class="button button-primary button-sm gap-1.5"
