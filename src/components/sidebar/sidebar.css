@@ -1,7 +1,5 @@
 .sidebar-layout {
   --sidebar-width: 16rem;
-  --sidebar-frame-block: 1rem;
-  --sidebar-frame-inline: 0.625rem;
   display: grid;
   grid-template-rows: auto 1fr;
   min-block-size: 100svh;
@@ -27,7 +25,7 @@
 
 .sidebar-toolbar {
   flex: none;
-  min-block-size: 3.5rem;
+  min-block-size: 3rem;
   padding-inline-end: 1.5rem;
   border-block-end: 1px solid var(--border);
 }
@@ -106,7 +104,6 @@
   block-size: 2rem;
   flex: none;
   border-radius: calc(var(--radius) * 0.8);
-  cursor: pointer;
 }
 
 .sidebar-identity:hover,
@@ -154,7 +151,14 @@
   }
 
   .sidebar-layout[data-sidebar-ready] {
-    grid-template-rows: 1fr;
+    block-size: 100dvh;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .sidebar-layout[data-sidebar-ready] .sidebar-inset {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
   }
 
   .sidebar-layout[data-sidebar-ready] .sidebar-toolbar,
@@ -167,12 +171,9 @@
   .sidebar-layout {
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    block-size: calc(100dvh - 2 * var(--sidebar-frame-block));
+    block-size: 100dvh;
     min-block-size: 0;
-    margin: var(--sidebar-frame-block) var(--sidebar-frame-inline);
     overflow: clip;
-    border: 1px solid var(--border);
-    border-radius: 1rem;
   }
 
   .sidebar-desktop {
@@ -214,12 +215,19 @@
     margin-block-start: -2rem;
   }
 
+  .sidebar-layout[data-sidebar-collapsed] .sidebar-desktop {
+    /* Keep the divider inside the rail's outer padding. */
+    padding-inline-end: calc(0.5rem - 1px);
+  }
+
   .sidebar-layout[data-sidebar-collapsed] .sidebar-link {
-    padding-inline: 0.75rem;
+    margin-inline: 0.25rem;
   }
 
   .sidebar-layout[data-sidebar-collapsed] .sidebar-identity {
-    padding-inline: 0.25rem;
+    min-block-size: 2.5rem;
+    margin-block: 0.3125rem;
+    padding: 0.1875rem 0.25rem;
   }
 }
 
@@ -229,8 +237,19 @@
     transition: grid-template-columns var(--sidebar-resize);
   }
 
-  .sidebar-layout[data-sidebar-ready] .sidebar-desktop :is(.sidebar-link, .sidebar-identity) {
-    transition: padding-inline var(--sidebar-resize);
+  .sidebar-layout[data-sidebar-ready] .sidebar-desktop {
+    transition: padding-inline-end var(--sidebar-resize);
+  }
+
+  .sidebar-layout[data-sidebar-ready] .sidebar-desktop .sidebar-link {
+    transition: margin-inline var(--sidebar-resize);
+  }
+
+  .sidebar-layout[data-sidebar-ready] .sidebar-desktop .sidebar-identity {
+    transition:
+      padding var(--sidebar-resize),
+      margin-block var(--sidebar-resize),
+      min-block-size var(--sidebar-resize);
   }
 
   .sidebar-layout[data-sidebar-ready] .sidebar-desktop .sidebar-group-label {

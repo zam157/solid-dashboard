@@ -12,8 +12,8 @@ export default function NotFound() {
   return (
     <section>
       <Title>页面不存在</Title>
-      <h1 class="text-3xl font-bold">页面不存在</h1>
-      <a class="action-link mt-5 inline-block" href={paths()}>
+      <h1 class="text-xl font-semibold">页面不存在</h1>
+      <a class="action-link mt-4 inline-block text-sm" href={paths()}>
         返回概览
       </a>
     </section>

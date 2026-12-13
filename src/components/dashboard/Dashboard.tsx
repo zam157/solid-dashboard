@@ -29,7 +29,7 @@ export function StatCard(
   props: ParentProps<{ label: string; value: string | number; icon: string }>,
 ) {
   return (
-    <article class="panel stat-card flex min-w-0 flex-col gap-2.5">
+    <article class="panel stat-card flex min-w-0 flex-col gap-1.5">
       <header class="muted flex items-center justify-between gap-1 text-sm">
         <h2>{props.label}</h2>
         <span class={['size-4 shrink-0', props.icon]} aria-hidden="true" />

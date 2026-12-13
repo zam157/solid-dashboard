@@ -1,23 +1,27 @@
 import 'virtual:uno.css'
 
 import { Title } from '@solidjs/meta'
-import { useLocation } from '@solidjs/router'
-import { Button } from '@ui-sdk/solid/button'
-import { Errored, Loading, createEffect, createMemo } from 'solid-js'
+import { useLocation, useRouteMatches } from '@solidjs/router'
+import { createMemo } from 'solid-js'
 import type { ParentProps } from 'solid-js'
 import { env } from 'virtual:solid-env/client'
 
+import WorkspaceTabs from './components/workspace/WorkspaceTabs'
 import MemberAvatar from './components/MemberAvatar'
 import { Sidebar, type SidebarGroup } from './components/sidebar/Sidebar'
 import { getCurrentUser, getUsers } from './lib/users'
+import { homeTab, matchWorkspaceTab } from './pages/workspace'
 import { paths, Router } from './router'
 import './App.css'
 
 function DashboardShell(props: ParentProps) {
   const location = useLocation()
-  let main: HTMLElement | undefined
   const users = createMemo(() => getUsers())
   const currentUser = createMemo(() => getCurrentUser())
+  const matches = useRouteMatches()
+  const current = createMemo(() =>
+    matchWorkspaceTab(matches().at(-1), (id) => users().find((user) => user.id === id)?.name),
+  )
   const groups: readonly SidebarGroup[] = [
     {
       label: '工作台',
@@ -59,13 +63,6 @@ function DashboardShell(props: ParentProps) {
     }
   })
 
-  createEffect(
-    () => ({ pathname: location.pathname, hash: location.hash }),
-    ({ hash }) => {
-      if (main && !hash) main.scrollTop = 0
-    },
-  )
-
   return (
     <>
       <Title>{env.VITE_APP_NAME}</Title>
@@ -105,23 +102,9 @@ function DashboardShell(props: ParentProps) {
         groups={groups}
         account={account()}
       >
-        <main ref={main} class="dashboard-main min-w-0 px-4 pb-8 pt-5 sm:px-6 lg:px-8 lg:pt-7">
-          <div class="mx-auto max-w-6xl">
-            <Errored
-              fallback={(error, reset) => (
-                <section class="panel p-5" role="alert">
-                  <h1 class="text-lg font-semibold">页面加载失败</h1>
-                  <p class="muted mt-2">{import.meta.env.DEV ? String(error) : '请稍后重试。'}</p>
-                  <Button class="button button-secondary mt-4" onClick={reset}>
-                    重试
-                  </Button>
-                </section>
-              )}
-            >
-              <Loading fallback={<p role="status">正在加载…</p>}>{props.children}</Loading>
-            </Errored>
-          </div>
-        </main>
+        <WorkspaceTabs home={homeTab} current={current()}>
+          {props.children}
+        </WorkspaceTabs>
       </Sidebar>
     </>
   )
