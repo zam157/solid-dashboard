@@ -1,6 +1,8 @@
 import { APIError } from 'better-auth/api'
-import { can } from '../lib/access'
-import { identify, listUsers, passwordOf, RequestError, update, workspace } from './db'
+import { record } from './audit'
+import { RequestError } from './permissions'
+import { usersPage, rolesPage, auditPage, findMember } from './tables'
+import { identify, passwordOf, update, workspace } from './db'
 import type { Database } from './database'
 
 function json(body: unknown, status = 200) {
@@ -52,11 +54,13 @@ async function authenticate(
       ? new Response(null, { status: 303, headers: { location: '/' } })
       : json({ ok: true })
   for (const cookie of response.headers.getSetCookie()) result.headers.append('set-cookie', cookie)
-  return result
+  const user: { id: string; name: string } | null =
+    endpoint === 'sign-in/email' ? (await response.json()).user : null
+  return { result, user }
 }
 
 export async function handleApi(data: Database, request: Request) {
-  const path = new URL(request.url).pathname
+  const { pathname: path, searchParams: query } = new URL(request.url)
   try {
     if (request.method === 'POST') {
       if (request.headers.get('origin') !== data.origin)
@@ -68,20 +72,37 @@ export async function handleApi(data: Database, request: Request) {
       )
         return json(null, 415)
       const form = await request.formData()
-      if (path === '/api/login' || path === '/api/logout')
-        return await authenticate(
-          data,
-          request,
-          path === '/api/login' ? 'sign-in/email' : 'sign-out',
-          form,
-        )
-      if (path !== '/api/manage' && path !== '/api/password') return json(null, 404)
-      const actor = await identify(data, request.headers)
-      if (!actor) return json(null, 401)
-      if (form.get('scope') !== actor.scope) throw new RequestError('账号权限已变更，请刷新', 409)
-      if (path === '/api/password')
-        return await authenticate(data, request, 'change-password', form)
-      await update(data, actor, request.headers, form)
+      if (!['/api/login', '/api/logout', '/api/password', '/api/manage'].includes(path))
+        return json(null, 404)
+      const actor = path === '/api/login' ? null : await identify(data, request.headers)
+      const operation = path === '/api/manage' ? String(form.get('action')) : path.slice(5)
+      let target = path === '/api/password' ? actor?.id : String(form.get('id') ?? '')
+      let author: { id: string; name: string } | null = actor
+      let success = false
+      try {
+        if (path === '/api/login' || path === '/api/logout') {
+          const { result, user } = await authenticate(
+            data,
+            request,
+            path === '/api/login' ? 'sign-in/email' : 'sign-out',
+            form,
+          )
+          if (user) author = user
+          success = true
+          return result
+        }
+        if (!actor) return json(null, 401)
+        if (form.get('scope') !== actor.scope) throw new RequestError('账号权限已变更，请刷新', 409)
+        if (path === '/api/password') {
+          const { result } = await authenticate(data, request, 'change-password', form)
+          success = true
+          return result
+        }
+        target = (await update(data, actor, request.headers, form)) ?? target
+        success = true
+      } finally {
+        if (author || path === '/api/login') record(data, author, operation, target, success)
+      }
       if (request.headers.get('sec-fetch-mode') === 'navigate')
         return new Response(null, {
           status: 303,
@@ -93,9 +114,12 @@ export async function handleApi(data: Database, request: Request) {
     const actor = await identify(data, request.headers)
     if (path === '/api/session') return json(actor?.scope ?? null)
     if (!actor) return json(null, 401)
-    if (path === '/api/users') return json(listUsers(data, actor))
-    if (path === '/api/roles')
-      return can(actor, 'roles.read') ? json(workspace(data, actor).roles) : json(null, 403)
+    const scope = request.headers.get('x-workspace-scope')
+    if (scope && scope !== actor.scope) return json(null, 409)
+    if (path === '/api/users') return json(usersPage(data, actor, query))
+    if (path === '/api/member') return json(findMember(data, actor, query.get('id') ?? ''))
+    if (path === '/api/roles') return json(rolesPage(data, actor, query))
+    if (path === '/api/audit') return json(auditPage(data, actor, query))
     return json(null, 404)
   } catch (error) {
     if (error instanceof RequestError) return json({ error: error.message }, error.status)

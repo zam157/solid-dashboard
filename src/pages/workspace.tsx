@@ -4,6 +4,7 @@ import type { WorkspaceTab } from '../components/workspace/WorkspaceTabs'
 import UsersLayout from './UsersLayout'
 
 const Overview = lazy(() => import('./Overview'))
+const Audit = lazy(() => import('./Audit'))
 const Roles = lazy(() => import('./Roles'))
 const Members = lazy(() => import('./Members'))
 const MemberDetail = lazy(() => import('./MemberDetail'))
@@ -24,6 +25,8 @@ export function matchWorkspaceTab(
   switch (match.route.info?.page) {
     case 'overview':
       return homeTab
+    case 'audit':
+      return { path, label: '审计日志', icon: 'i-lucide-scroll-text', render: () => <Audit /> }
     case 'roles':
       return { path, label: '角色管理', icon: 'i-lucide-shield-check', render: () => <Roles /> }
     case 'members':
@@ -44,7 +47,7 @@ export function matchWorkspaceTab(
       return {
         path,
         get label() {
-          return memberName(id) ?? `成员 ${id}`
+          return memberName(id) ?? '成员详情'
         },
         icon: 'i-lucide-user-round',
         render: () => (

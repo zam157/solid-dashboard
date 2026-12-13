@@ -19,6 +19,9 @@ import './App.css'
 
 function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
   const [state, setState] = createSignal(() => props.initial)
+  const [names, setNames] = createSignal(new Map<string, string>())
+  const remember = (id: string, name: string) =>
+    setNames((previous) => new Map(previous).set(id, name))
   const actor = () => state().actor
   const matches = useRouteMatches()
   const match = () => matches().at(-1)
@@ -28,7 +31,13 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
   })
   const current = createMemo(() =>
     allowed()
-      ? matchWorkspaceTab(match(), (id) => state().users.find((user) => user.id === id)?.name)
+      ? matchWorkspaceTab(
+          match(),
+          (id) =>
+            names().get(id) ??
+            state().users.find((user) => user.id === id)?.name ??
+            (state().initial?.member?.id === id ? state().initial?.member?.name : undefined),
+        )
       : undefined,
   )
   const groups = createMemo<SidebarGroup[]>(() => {
@@ -59,6 +68,15 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
               },
             ]
           : []),
+        ...(can(actor(), 'audit.read')
+          ? [
+              {
+                href: paths.audit(),
+                label: '审计日志',
+                icon: () => <span class="i-lucide-scroll-text size-4" />,
+              },
+            ]
+          : []),
       ],
     }
     const items = state()
@@ -78,7 +96,7 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
   }
 
   return (
-    <WorkspaceContext value={{ state, save }}>
+    <WorkspaceContext value={{ state, save, remember }}>
       <Title>{env.VITE_APP_NAME}</Title>
       <Sidebar
         navigationLabel="主导航"

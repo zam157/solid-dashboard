@@ -11,6 +11,17 @@ const migrations = [
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
     permissions TEXT NOT NULL CHECK(json_valid(permissions))
   )`,
+  `CREATE TABLE dashboard_audit (
+    id INTEGER PRIMARY KEY,
+    time INTEGER NOT NULL,
+    actor TEXT NOT NULL,
+    actor_id TEXT,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    success INTEGER NOT NULL CHECK(success IN (0,1))
+  );
+  CREATE INDEX audit_time ON dashboard_audit(time, id);
+  CREATE INDEX user_created ON user(createdAt, id)`,
 ]
 
 export async function openDatabase(secret: string, url: string, path = '.data/dashboard.sqlite') {

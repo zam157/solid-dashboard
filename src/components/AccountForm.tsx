@@ -1,3 +1,11 @@
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogClose,
+  DialogTitle,
+  DialogDescription,
+} from '@ui-sdk/solid/dialog'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
 import { Button } from '@ui-sdk/solid/button'
 import { Field, FieldLabel } from '@ui-sdk/solid/field'
@@ -50,8 +58,11 @@ export function SubmitForm(
     wide?: boolean
     secondary?: boolean
     compact?: boolean
+    onPending?: (value: boolean) => void
+    dialog?: boolean
   }>,
 ) {
+  let submitting = false
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
@@ -63,7 +74,9 @@ export function SubmitForm(
       onInput={() => setSaved(false)}
       onSubmit={async (event) => {
         event.preventDefault()
-        if (pending()) return
+        if (submitting) return
+        submitting = true
+        props.onPending?.(true)
         const form = event.currentTarget
         setPending(true)
         setError('')
@@ -81,6 +94,8 @@ export function SubmitForm(
         } catch (error) {
           setError(error instanceof Error ? error.message : '操作失败，请重试')
         } finally {
+          submitting = false
+          props.onPending?.(false)
           setPending(false)
         }
       }}
@@ -91,7 +106,12 @@ export function SubmitForm(
           {error()}
         </p>
       </Show>
-      <div class="flex items-center gap-3">
+      <div class={['flex items-center gap-3', { 'justify-end mt-2': props.dialog }]}>
+        <Show when={props.dialog}>
+          <DialogClose type="button" class="button button-secondary" disabled={pending()}>
+            取消
+          </DialogClose>
+        </Show>
         <Button
           type="submit"
           class={[
@@ -113,21 +133,24 @@ export function SubmitForm(
   )
 }
 
-export function ManageForm(
-  props: ParentProps<{
-    action: 'edit' | 'reset' | 'enable' | 'disable' | 'create' | 'role'
-    id?: string
-    label: string
-    onSaved?: () => void
-    secondary?: boolean
-    confirm?: string
-  }>,
-) {
+type ManageProps = ParentProps<{
+  action: 'edit' | 'reset' | 'enable' | 'disable' | 'create' | 'role'
+  id?: string
+  label: string
+  onSaved?: () => void
+  secondary?: boolean
+  confirm?: string
+  onPending?: (value: boolean) => void
+}>
+
+export function ManageForm(props: ManageProps) {
   const { state, save } = useWorkspace()
   return (
     <SubmitForm
       path="/api/manage"
       secondary={props.secondary}
+      dialog={!!props.onPending}
+      onPending={props.onPending}
       label={props.label}
       onSave={(fields) => save(fields).then(props.onSaved)}
     >
@@ -164,5 +187,56 @@ export function CheckField(props: {
       </Checkbox>
       {props.label}
     </label>
+  )
+}
+
+export function ManageDialog(
+  props: ManageProps & { trigger: string; title: string; description: string },
+) {
+  const [open, setOpen] = createSignal(false)
+  const [pending, setPending] = createSignal(false)
+  const [saved, setSaved] = createSignal(false)
+  function done() {
+    setOpen(false)
+    setSaved(true)
+    props.onSaved?.()
+  }
+  return (
+    <Dialog
+      open={open()}
+      onOpenChange={(next, details) => {
+        if (pending()) return details.cancel()
+        setSaved(false)
+        setOpen(next)
+      }}
+    >
+      <Show when={saved()}>
+        <span role="status" class="muted text-xs">
+          已保存
+        </span>
+      </Show>
+      <DialogTrigger
+        class={[
+          'button button-sm shrink-0',
+          props.secondary ? 'button-secondary' : 'button-primary',
+        ]}
+      >
+        {props.trigger}
+      </DialogTrigger>
+      <DialogContent class="form-dialog panel p-5 shadow-xl">
+        <DialogTitle class="text-lg font-semibold">{props.title}</DialogTitle>
+        <DialogDescription class="muted mt-1 mb-4 text-sm">{props.description}</DialogDescription>
+        <ManageForm
+          action={props.action}
+          id={props.id}
+          label={props.label}
+          confirm={props.confirm}
+          onPending={setPending}
+          onSaved={done}
+        >
+          {props.children}
+        </ManageForm>
+      </DialogContent>
+    </Dialog>
   )
 }

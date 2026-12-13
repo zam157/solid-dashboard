@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "admin:init": "node --env-file-if-exists=.env scripts/admin.ts",
+    "db:backup": "node --env-file-if-exists=.env scripts/snapshot.ts backup",
+    "db:restore": "node --env-file-if-exists=.env scripts/snapshot.ts restore",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env dist/server/node.js",
     "test": "vitest",

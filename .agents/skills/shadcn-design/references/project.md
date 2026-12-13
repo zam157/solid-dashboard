@@ -11,7 +11,8 @@
 | 页面和表单的共享样式 | [App.css](../../../../src/App.css)                                                                                                                                            | 查找页头、按钮、输入、焦点、状态及容器断点。                                                                      |
 | 页头、内容区和指标   | [Dashboard.tsx](../../../../src/components/dashboard/Dashboard.tsx)                                                                                                           | `PageHeader` 放标题与页面级操作，`DashboardPanel` 放区块标题与局部操作，`StatCard` 放标签、数值、图标和补充信息。 |
 | 时间范围和趋势       | [PeriodPicker](../../../../src/components/dashboard/PeriodPicker.tsx)、[TrafficChart](../../../../src/components/dashboard/TrafficChart.tsx)                                  | 当前选择器支持 7、14、30 天。趋势图展示访问量和独立访客。其他业务先核对数据含义。                                 |
-| 成员和账号           | [MemberList](../../../../src/components/MemberList.tsx)、[MemberAvatar](../../../../src/components/MemberAvatar.tsx)、[RolePicker](../../../../src/components/RolePicker.tsx) | 概览和成员页共用列表。头像有文字回退。角色选择器保留表单标签。                                                    |
+| 成员和账号           | [MemberList](../../../../src/components/MemberList.tsx)、[MemberAvatar](../../../../src/components/MemberAvatar.tsx)、[RolePicker](../../../../src/components/RolePicker.tsx) | 概览使用紧凑的成员列表。头像有文字回退。角色选择器保留表单标签。                                                  |
+| 业务表格与表单       | [DataTable](../../../../src/components/DataTable.tsx)、[AccountForm](../../../../src/components/AccountForm.tsx)                                                              | 成员、角色和审计页共用服务端分页表格。新增和编辑操作可使用 ManageDialog。                                         |
 | 应用外壳与侧栏       | [侧栏指南](../../dashboard-sidebar/SKILL.md)                                                                                                                                  | 侧栏的分组、折叠、移动端导航和焦点行为以专门指南为准。                                                            |
 
 ## 保持一致

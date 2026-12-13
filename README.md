@@ -32,19 +32,36 @@ pnpm dev
 
 使用 Better Auth 服务端 API 和 Admin 插件，登录方式为邮箱和密码。前端使用 Solid 2 与 ui-sdk，未引入面向 Solid 1 的可选客户端适配器。没有公开注册或演示登录入口。登录会话有效期固定为 7 天，登录限流记录存入 SQLite。已登录页面和接口响应使用 `private, no-store`。
 
-| 路径                                         | 访问范围                                                                         |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| `/`                                          | 登录后可查看概览、当前账号和修改密码。流量曲线及 CSV 仍为演示数据                |
-| `/users`、`/users/:id`                       | 具有查看成员权限的角色可搜索成员和查看详情。编辑权限允许修改非管理员的姓名、简介 |
-| `/roles`                                     | 具有查看角色权限的账号可查看角色列表。管理员可新增、修改自定义角色               |
-| `/api/login`、`/api/logout`、`/api/password` | 同源 POST，改密需要当前密码。改密会撤销其他会话                                  |
-| `/api/session`                               | 返回当前会话与权限的指纹，未登录返回 null                                        |
-| `/api/users`、`/api/roles`                   | 服务端分别校验成员、角色读取权限                                                 |
-| `/api/manage`                                | 同源 POST，校验当前会话、表单所属权限范围及具体操作权限                          |
+| 路径                                             | 访问范围                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `/`                                              | 登录后可查看概览、当前账号和修改密码。流量曲线及 CSV 仍为演示数据                |
+| `/users`、`/users/:id`                           | 具有查看成员权限的角色可搜索成员和查看详情。编辑权限允许修改非管理员的姓名、简介 |
+| `/roles`                                         | 具有查看角色权限的账号可查看角色列表。管理员可新增、修改自定义角色               |
+| `/api/login`、`/api/logout`、`/api/password`     | 同源 POST，改密需要当前密码。改密会撤销其他会话                                  |
+| `/api/session`                                   | 返回当前会话与权限的指纹，未登录返回 null                                        |
+| `/audit`、`/api/audit`                           | 只有内置管理员能查看登录与操作日志                                               |
+| `/api/users`、`/api/member?id=...`、`/api/roles` | 服务端分别校验成员、角色读取权限                                                 |
+| `/api/manage`                                    | 同源 POST，校验当前会话、表单所属权限范围及具体操作权限                          |
 
 每个账号分配一个角色。内置管理员和只读成员不可编辑。管理员可在成员页创建账号、分配角色、停用或启用账号、重置他人密码。禁止给自己降权或停用自己。停用和重置密码会撤销目标账号的已有会话。自定义角色仅允许分配查看成员、编辑成员资料、查看角色三项权限。编辑成员资料自动包含查看成员。
 
 在 [权限定义](src/lib/access.ts) 维护权限标识和页面映射。服务端每次读取都按权限裁剪数据，写入时以数据库当前授权为准。权限变化或账号切换后，旧表单会被拒绝。账号变更由浏览器同源窗口广播，前台页面每 15 秒、窗口重新聚焦或切回前台时也会复核会话，变化后重新加载并丢弃旧标签和草稿。
+
+## 业务页面
+
+成员、角色、审计日志共用 [DataTable](src/components/DataTable.tsx)。输入关键词、切换筛选或点击列头会在服务端重新查询。筛选和排序回到第一页。每页显示 10 条，刷新按钮保留当前条件。成员详情按 ID 单独读取，概览统计覆盖整张成员表。
+
+列表接口返回 `{ rows, total, page, size }`。例如 `GET /api/users?filter=active&q=example&sort=name&direction=asc&page=2&size=10`。页码从 1 开始，支持每页 5、10、20 或 50 条，排序方向为 `asc` 或 `desc`。筛选值默认为 `all`，排序字段和筛选值在[查询定义](src/server/tables.ts)中按表限制。
+
+| 列表     | 筛选                 | 排序字段                                     |
+| -------- | -------------------- | -------------------------------------------- |
+| 成员     | `active`、`disabled` | `created`、`name`、`email`、`role`、`status` |
+| 角色     | `builtin`、`custom`  | `name`、`builtin`                            |
+| 审计日志 | `success`、`failure` | `time`、`actor`、`action`、`success`         |
+
+[账户表单](src/components/AccountForm.tsx)中，`SubmitForm` 负责提交状态、失败重试和防重复提交，`ManageForm` 附加会话范围与业务操作，`ManageDialog` 提供弹窗。停用账号、重置密码需确认。服务端仍会校验所有字段和权限。
+
+审计页面按北京时间展示。审计表保存操作者的 ID 和姓名、时间、操作名称、对象和结果。登录失败显示「未登录」，不保存尝试使用的邮箱、密码、会话令牌或原始表单。登录、退出、改密及成员和角色变更会记录结果。日志保存在同一个数据库中，尚未自动清理或外部归档。应按实际留存要求管理数据和备份。
 
 ## 工作区标签页
 
@@ -61,13 +78,25 @@ pnpm dev
 - `pnpm format` 用 Oxfmt 整理代码，`pnpm format:check` 验证格式。生成的路由和环境类型随模板工具再生成。
 - `pnpm check` 依次运行 lint、格式检查、类型检查和测试。
 
-## 生产构建
+## 单实例部署
+
+1. 安装 Node.js 24 和项目指定的 pnpm 11，在项目根目录运行 `pnpm install --frozen-lockfile`。生产服务使用独立的非特权账号和持久化本地磁盘，预留数据库、WAL 和快照空间。
+2. 通过进程环境或仅服务账号可读的 `.env` 设置 `SESSION_SECRET`、`BETTER_AUTH_URL` 和 `DATABASE_PATH`。例如外部地址为 `https://dashboard.example.com`，数据库在 `/srv/dashboard/data/live.sqlite`。密钥按「本地开发」生成并独立保管。
+3. 执行 `pnpm check` 和 `pnpm build`。保留项目运行依赖、脚本、源码和 `dist`。只有全新空库需要执行 `pnpm admin:init admin@example.com`，请替换为真实邮箱。
+4. 在进程管理器中以项目目录为工作目录运行 `HOST=127.0.0.1 PORT=3000 pnpm start`，设置异常重启。反向代理通过 HTTPS 转发到本地 3000 端口，保留外部 Host 和 Origin，覆盖客户端提供的转发头。静态文件服务只允许公开 `dist/client`。
+5. 从外部地址检查登录、成员查询、角色与日志权限和退出。升级前完成备份。首次访问数据库时 Better Auth 迁移自身表，应用按 SQLite 的 `user_version` 顺序执行[业务迁移](src/server/database.ts)。
+
+[GitHub Actions](.github/workflows/ci.yml) 在拉取请求和推送到 main 时执行锁文件安装、静态检查、测试、生产构建和生成类型检查。测试使用独立临时数据库。
+
+## 在线备份与恢复演练
+
+备份命令读取当前 `DATABASE_PATH`，支持服务运行期间创建一致的 SQLite 快照。目标目录需支持硬链接。两个命令都会检查完整性、外键和核心表，拒绝覆盖现有文件。请为每次演练使用不同的文件名。
 
 ```sh
-pnpm build
-pnpm start
+pnpm db:backup /srv/dashboard/backups/before-upgrade.sqlite
+pnpm db:restore /srv/dashboard/backups/before-upgrade.sqlite /srv/dashboard/data/restored.sqlite
 ```
 
-构建生成 `dist/client` 和 `dist/server/node.js`。单实例部署应使用 HTTPS，设置上表的服务端变量，保留运行依赖并持久化数据库目录。代理应覆盖客户端提供的转发头，按部署环境配置可信客户端 IP。禁止静态服务暴露数据库目录和环境文件。
-
-首次访问数据库时，Better Auth 对自身表执行迁移，应用按 SQLite 的 `user_version` 依次应用 [业务表迁移](src/server/database.ts)。升级前备份数据库，运行时使用 SQLite 在线备份，或停止服务后备份整个数据库目录。测试使用独立临时库。
+- 快照含账号、密码哈希、登录会话和审计数据。限制备份目录权限，加密后异地保存，在升级前和定期任务中运行备份。
+- 恢复到新文件时会清除旧会话。先用相同版本在隔离实例验证，例如临时设置 `DATABASE_PATH=/srv/dashboard/data/restored.sqlite BETTER_AUTH_URL=http://127.0.0.1:3105 HOST=127.0.0.1 PORT=3105 pnpm start`。使用已有账号重新登录，核对角色权限、成员和审计记录，确认旧会话不可用。
+- 正式切换前暂停写入并停止原服务，保存最新快照。将服务的 `DATABASE_PATH` 指向已验证的新数据库后重启。恢复点之后的写入不会自动合并。若检查失败，停机后切回原数据库路径和对应代码版本。保留原库及其 WAL 文件，避免混用不同快照的文件。

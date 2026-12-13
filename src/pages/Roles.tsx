@@ -1,13 +1,21 @@
-import { Button } from '@ui-sdk/solid/button'
-import { For, Show, createSignal } from 'solid-js'
-import { CheckField, ManageForm, TextField } from '../components/AccountForm'
-import { DashboardPanel, PageHeader } from '../components/dashboard/Dashboard'
+import { For, Show } from 'solid-js'
+import { CheckField, ManageDialog, TextField } from '../components/AccountForm'
+import { PageHeader } from '../components/dashboard/Dashboard'
+import DataTable from '../components/DataTable'
 import { can, grants, type Grant, type Role } from '../lib/access'
 import { useWorkspace } from '../lib/workspace'
 
-function RoleEditor(props: { role?: Role; done: () => void }) {
+function RoleEditor(props: { role?: Role }) {
   return (
-    <ManageForm action="role" id={props.role?.id} label="保存角色" onSaved={props.done}>
+    <ManageDialog
+      action="role"
+      trigger={props.role ? '编辑' : '新增角色'}
+      secondary={!!props.role}
+      title={props.role ? '编辑角色' : '新增角色'}
+      label="保存角色"
+      id={props.role?.id}
+      description="所有成员均可查看概览。编辑成员资料会同时授予查看成员权限。"
+    >
       <TextField name="name" label="角色名称" max={32} value={props.role?.name} />
       <fieldset class="grid gap-2">
         <legend class="mb-2 text-sm font-medium">权限范围</legend>
@@ -22,73 +30,65 @@ function RoleEditor(props: { role?: Role; done: () => void }) {
           )}
         </For>
       </fieldset>
-      <p class="muted text-xs">所有成员均可查看概览。编辑成员资料会同时授予查看成员权限。</p>
-    </ManageForm>
+    </ManageDialog>
   )
 }
 
 export default function Roles() {
   const { state } = useWorkspace()
-  const [editing, setEditing] = createSignal('')
   const manage = () => can(state().actor, 'roles.manage')
-  const done = () => setEditing('')
   return (
     <div class="grid min-w-0 gap-4">
-      <PageHeader title="角色管理">
-        <Show when={manage()}>
-          <Button
-            class="button button-primary button-sm"
-            onClick={() => setEditing(editing() === 'new' ? '' : 'new')}
-          >
-            {editing() === 'new' ? '取消' : '新增角色'}
-          </Button>
-        </Show>
-      </PageHeader>
-      <Show when={editing() === 'new'}>
-        <section class="panel grid gap-3 p-4 lg:p-5">
-          <h2 class="font-semibold">新增角色</h2>
-          <RoleEditor done={done} />
-        </section>
-      </Show>
-      <DashboardPanel
-        title="角色列表"
-        actions={<span class="muted text-xs">共 {state().roles.length} 个角色</span>}
-      >
-        <For each={state().roles} keyed={(role) => role.id}>
-          {(role) => (
-            <div class="grid gap-3 border-t border-border p-4 lg:px-5">
-              <div class="flex items-center justify-between gap-3">
-                <div class="grid min-w-0 gap-1">
-                  <h3 class="break-words text-sm font-medium">{role().name}</h3>
-                  <p class="muted text-xs">
-                    {role().id === 'admin'
-                      ? '全部权限，含账号和角色管理'
-                      : role()
-                          .permissions.map((key) => grants[key as Grant])
-                          .join('、') || '仅查看概览'}
-                  </p>
-                </div>
+      <PageHeader title="角色管理" />
+      <DataTable
+        table="roles"
+        label="角色"
+        placeholder="搜索角色名称"
+        filters={{ all: '全部', builtin: '内置', custom: '自定义' }}
+        columns={[
+          {
+            label: '角色名称',
+            sort: 'name',
+            cell: (role) => <span class="inline-block min-w-22 font-medium">{role.name}</span>,
+          },
+          {
+            label: '类型',
+            sort: 'builtin',
+            cell: (role) => (
+              <span class="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs">
+                {role.builtin ? '内置' : '自定义'}
+              </span>
+            ),
+          },
+          {
+            label: '权限范围',
+            cell: (role) => (
+              <span class="muted inline-block min-w-40">
+                {role.id === 'admin'
+                  ? '全部权限，含账号管理和审计日志'
+                  : role.permissions.map((key) => grants[key as Grant]).join('、') || '仅查看概览'}
+              </span>
+            ),
+          },
+          {
+            label: '操作',
+            cell: (role) => (
+              <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                 <Show
-                  when={!role().builtin && manage()}
-                  fallback={
-                    role().builtin ? <span class="muted shrink-0 text-xs">内置</span> : null
-                  }
+                  when={manage() && !role.builtin}
+                  fallback={<span class="muted text-xs">只读</span>}
                 >
-                  <Button
-                    class="button button-secondary button-sm shrink-0"
-                    onClick={() => setEditing(editing() === role().id ? '' : role().id)}
-                  >
-                    {editing() === role().id ? '取消' : '编辑'}
-                  </Button>
+                  <RoleEditor role={role} />
                 </Show>
               </div>
-              <Show when={editing() === role().id}>
-                <RoleEditor role={role()} done={done} />
-              </Show>
-            </div>
-          )}
-        </For>
-      </DashboardPanel>
+            ),
+          },
+        ]}
+      >
+        <Show when={manage()}>
+          <RoleEditor />
+        </Show>
+      </DataTable>
     </div>
   )
 }

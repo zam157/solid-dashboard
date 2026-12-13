@@ -1,73 +1,84 @@
-import { Button } from '@ui-sdk/solid/button'
-import { Input } from '@ui-sdk/solid/input'
-import { createMemo, createSignal, Show } from 'solid-js'
-import { DashboardPanel } from '../components/dashboard/Dashboard'
-import { ManageForm, PasswordField, TextField } from '../components/AccountForm'
+import { Show } from 'solid-js'
+import { ManageDialog, PasswordField, TextField } from '../components/AccountForm'
+import DataTable from '../components/DataTable'
+import MemberAvatar from '../components/MemberAvatar'
 import RolePicker from '../components/RolePicker'
-import MemberList from '../components/MemberList'
 import { can } from '../lib/access'
 import { useWorkspace } from '../lib/workspace'
+import { paths } from '../router'
 
 export default function Members() {
   const { state } = useWorkspace()
-  const [search, setSearch] = createSignal('')
-  const [creating, setCreating] = createSignal(false)
-  const users = createMemo(() => {
-    const needle = search().trim().toLowerCase()
-    return state().users.filter((user) =>
-      [user.name, user.email, user.title, user.roleName].some((field) =>
-        field.toLowerCase().includes(needle),
-      ),
-    )
-  })
   return (
-    <div class="grid min-w-0 gap-4">
-      <div class="flex items-center justify-between gap-3">
-        <Input
-          type="search"
-          value={search()}
-          aria-label="搜索成员"
-          placeholder="搜索姓名、邮箱或角色"
-          class="field-control min-w-0 max-w-sm"
-          onValueChange={(value) => setSearch(value)}
-        />
-        <Show when={can(state().actor, 'users.manage')}>
-          <Button
-            class="button button-primary shrink-0"
-            aria-expanded={creating() ? 'true' : 'false'}
-            onClick={() => setCreating(!creating())}
-          >
-            {creating() ? '取消' : '新增成员'}
-          </Button>
-        </Show>
-      </div>
-      <Show when={creating()}>
-        <DashboardPanel title="新增成员">
-          <div class="px-4 pb-4 lg:px-5">
-            <ManageForm
-              action="create"
-              label="创建账号"
-              onSaved={() => {
-                setCreating(false)
-                setSearch('')
-              }}
+    <DataTable
+      table="users"
+      label="成员"
+      placeholder="搜索姓名、邮箱、简介或角色"
+      filters={{ all: '全部', active: '正常', disabled: '已停用' }}
+      columns={[
+        {
+          label: '成员',
+          sort: 'name',
+          cell: (member) => (
+            <a
+              class="inline-flex min-w-32 items-center gap-2 font-medium hover:underline"
+              href={paths.users(member.id)}
             >
-              <div class="grid gap-3 lg:grid-cols-2">
-                <TextField name="name" label="姓名" />
-                <TextField name="email" type="email" label="邮箱" max={254} />
-                <RolePicker roles={state().roles} value="user" />
-                <PasswordField />
-              </div>
-            </ManageForm>
-          </div>
-        </DashboardPanel>
+              <MemberAvatar name={member.name} />
+              {member.name}
+            </a>
+          ),
+        },
+        {
+          label: '邮箱',
+          sort: 'email',
+          cell: (member) => <span class="muted whitespace-nowrap">{member.email}</span>,
+        },
+        {
+          label: '角色',
+          sort: 'role',
+          cell: (member) => <span class="whitespace-nowrap">{member.roleName}</span>,
+        },
+        {
+          label: '状态',
+          sort: 'status',
+          cell: (member) => (
+            <span
+              class="session-status whitespace-nowrap"
+              data-signed-in={member.disabled ? undefined : ''}
+            >
+              {member.disabled ? '已停用' : '正常'}
+            </span>
+          ),
+        },
+        {
+          label: '操作',
+          cell: (member) => (
+            <a
+              class="action-link whitespace-nowrap"
+              href={paths.users(member.id)}
+              aria-label={'查看 ' + member.name}
+            >
+              详情
+            </a>
+          ),
+        },
+      ]}
+    >
+      <Show when={can(state().actor, 'users.manage')}>
+        <ManageDialog
+          trigger="新增成员"
+          title="新增成员"
+          description="设置登录信息和初始角色，成员可在概览页修改密码。"
+          action="create"
+          label="创建账号"
+        >
+          <TextField name="name" label="姓名" />
+          <TextField name="email" type="email" label="邮箱" max={254} />
+          <RolePicker roles={state().roles} value="user" />
+          <PasswordField />
+        </ManageDialog>
       </Show>
-      <DashboardPanel
-        title="成员列表"
-        actions={<span class="muted text-sm">共 {users().length} 人</span>}
-      >
-        <MemberList members={users()} />
-      </DashboardPanel>
-    </div>
+    </DataTable>
   )
 }

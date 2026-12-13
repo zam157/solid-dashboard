@@ -28,3 +28,24 @@ it('submits custom grants through named fields without elevated options', async 
   expect(values[0].get('name')).toBe('编辑')
   expect(values[0].getAll('permissions')).toEqual(['users.read', 'users.edit'])
 })
+
+it('guards duplicate submits before the DOM updates and lets users retry after a failure', async () => {
+  const result = Promise.withResolvers<void>()
+  const save = vi.fn(() => result.promise)
+  render(() => (
+    <SubmitForm path="/api/manage" label="提交" onSave={save}>
+      <TextField name="name" label="姓名" value="草稿" />
+    </SubmitForm>
+  ))
+  const form = screen.getByRole('button', { name: '提交' }).closest('form')!
+  form.requestSubmit()
+  form.requestSubmit()
+  expect(save).toHaveBeenCalledTimes(1)
+  result.reject(new Error('请重试'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('请重试')
+  expect(screen.getByLabelText('姓名')).toHaveValue('草稿')
+  save.mockResolvedValueOnce()
+  form.requestSubmit()
+  expect(await screen.findByRole('status')).toHaveTextContent('已保存')
+  expect(save).toHaveBeenCalledTimes(2)
+})

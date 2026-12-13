@@ -37,8 +37,8 @@ export default function Overview() {
   const actor = () => state().actor
   const users = () => state().users
   const visible = () => can(actor(), 'users.read')
-  const completed = createMemo(() => users().filter((user) => user.title.trim()).length)
-  const completion = () => Math.round((completed() * 100) / Math.max(users().length, 1))
+  const completed = () => state().completed
+  const completion = () => Math.round((completed() * 100) / Math.max(state().total, 1))
   const history = createMemo(() => getDemoTraffic())
   const [days, setDays] = createSignal(30)
   const report = createMemo(() => trafficReport(history(), days()))
@@ -76,7 +76,7 @@ export default function Overview() {
           <PeriodChange current={report().totals.visitors} previous={report().previous.visitors} />
         </StatCard>
         <Show when={visible()}>
-          <StatCard label="团队成员" icon="i-lucide-users-round" value={users().length}>
+          <StatCard label="团队成员" icon="i-lucide-users-round" value={state().total}>
             <div class="avatar-stack flex" aria-hidden="true">
               <For each={users().slice(0, 3)} keyed={(user) => user.id}>
                 {(user) => <MemberAvatar name={user().name} />}
@@ -93,7 +93,7 @@ export default function Overview() {
                 <MeterIndicator class="metric-fill" />
               </MeterTrack>
             </Meter>
-            {completed()} / {users().length}
+            {completed()} / {state().total}
           </StatCard>
         </Show>
       </section>

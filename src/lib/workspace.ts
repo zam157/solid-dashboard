@@ -1,8 +1,9 @@
-import { createContext, useContext } from 'solid-js'
+import { createContext, createSignal, createEffect, useContext } from 'solid-js'
 import type { Workspace } from './access'
 
 export const WorkspaceContext = createContext<{
   state: () => Workspace
+  remember: (id: string, name: string) => void
   save: (fields: FormData) => Promise<void>
 }>()
 
@@ -74,4 +75,42 @@ export function watchSession(scope: string | null, expiresAt?: number) {
     window.removeEventListener('pageshow', restore)
     document.removeEventListener('visibilitychange', check)
   }
+}
+
+export function useRead<T>(url: () => string, initial: (workspace: Workspace) => T | undefined) {
+  const { state } = useWorkspace()
+  const [result, setResult] = createSignal<{ value: T }>()
+  const [pending, setPending] = createSignal(false)
+  const [failed, setFailed] = createSignal(false)
+  const [revision, setRevision] = createSignal(0)
+  const data = () => (result()?.value === undefined ? initial(state()) : result()?.value)
+  createEffect(
+    () => ({ url: url(), snapshot: state(), revision: revision() }),
+    ({ url, snapshot }) => {
+      const controller = new AbortController()
+      setPending(true)
+      setFailed(false)
+      fetch(url, {
+        signal: controller.signal,
+        headers: { 'x-workspace-scope': snapshot.actor.scope },
+      })
+        .then(async (response) => {
+          if ([401, 403, 409].includes(response.status)) {
+            document.body.hidden = true
+            location.reload()
+          }
+          if (!response.ok) throw new Error('读取失败')
+          const value = await response.json()
+          if (!controller.signal.aborted) setResult({ value })
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setFailed(true)
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setPending(false)
+        })
+      return () => controller.abort()
+    },
+  )
+  return { data, pending, failed, retry: () => setRevision((n) => n + 1) }
 }

@@ -414,3 +414,44 @@ a[download] {
 .button:disabled {
   opacity: 0.6;
 }
+
+.business-table :is(td, th) {
+  padding: 0.65rem 1rem;
+  white-space: nowrap;
+}
+.business-table th {
+  font-weight: 500;
+}
+.business-table tbody tr {
+  border-top: 1px solid var(--border);
+}
+.business-table tbody tr:hover {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.business-table td:last-child:not([colspan]),
+.business-table th:last-child {
+  text-align: end;
+}
+.business-table td {
+  max-width: 28rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+input.field-control[type='search'] {
+  padding-inline-start: 2.25rem;
+}
+
+.form-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(27rem, 100% - 2rem);
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  text-align: left;
+  white-space: normal;
+}
+.form-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}

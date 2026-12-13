@@ -1,15 +1,33 @@
-import { Show, createMemo } from 'solid-js'
+import { Show, createEffect } from 'solid-js'
+import { Button } from '@ui-sdk/solid/button'
 import MemberAvatar from '../components/MemberAvatar'
-import { ManageForm, PasswordField, TextField } from '../components/AccountForm'
+import { ManageDialog, ManageForm, PasswordField, TextField } from '../components/AccountForm'
 import RolePicker from '../components/RolePicker'
 import { can, canEdit } from '../lib/access'
-import { useWorkspace } from '../lib/workspace'
+import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
 export default function MemberDetail(props: { id: string }) {
-  const { state } = useWorkspace()
+  const { state, remember } = useWorkspace()
   const actor = () => state().actor
-  const user = createMemo(() => state().users.find((item) => item.id === props.id))
+  const {
+    data: user,
+    pending,
+    failed,
+    retry,
+  } = useRead(
+    () => '/api/member?id=' + encodeURIComponent(props.id),
+    (snapshot) =>
+      snapshot.initial?.member?.id === props.id
+        ? snapshot.initial.member
+        : snapshot.users.find((item) => item.id === props.id),
+  )
+  createEffect(
+    () => user()?.name,
+    (name) => {
+      if (name) remember(props.id, name)
+    },
+  )
   const manage = () => can(actor(), 'users.manage') && props.id !== actor().id
 
   return (
@@ -18,7 +36,22 @@ export default function MemberDetail(props: { id: string }) {
         <span class="i-lucide-arrow-left size-3.5" aria-hidden="true" />
         返回成员列表
       </a>
-      <Show when={user()} fallback={<p class="muted">找不到该成员。</p>}>
+      <Show when={failed()}>
+        <div role="alert">
+          读取成员失败。
+          <Button class="button button-secondary" onClick={retry}>
+            重试
+          </Button>
+        </div>
+      </Show>
+      <Show
+        when={user()}
+        fallback={
+          <p class="muted">
+            {failed() ? '' : pending() || user() === undefined ? '正在加载…' : '找不到该成员。'}
+          </p>
+        }
+      >
         {(member) => (
           <>
             <section class="panel grid min-w-0 gap-5 p-4 lg:p-5">
@@ -57,25 +90,33 @@ export default function MemberDetail(props: { id: string }) {
               <section class="panel grid min-w-0 items-start gap-5 p-4 lg:grid-cols-2 lg:p-5">
                 <div class="grid min-w-0 gap-3">
                   <h2 class="font-semibold">重置密码</h2>
-                  <ManageForm
-                    action="reset"
-                    label="重置密码"
-                    id={props.id}
-                    secondary
-                    confirm="重置后将退出该成员的所有会话"
-                  >
-                    <PasswordField />
-                  </ManageForm>
+                  <div class="flex items-center gap-2">
+                    <ManageDialog
+                      title="重置密码"
+                      trigger="重置密码"
+                      action="reset"
+                      label="确认重置"
+                      description={`为 ${member().name} 设置新密码。`}
+                      id={props.id}
+                      secondary
+                      confirm="重置后将退出该成员的所有会话"
+                    >
+                      <PasswordField />
+                    </ManageDialog>
+                  </div>
                 </div>
-                <div class="grid gap-3">
+                <div class="grid justify-items-start gap-3">
                   <h2 class="font-semibold">账号状态</h2>
                   <Show
                     when={member().disabled}
                     fallback={
-                      <ManageForm
+                      <ManageDialog
+                        title="停用账号"
+                        trigger="停用账号"
+                        description={`将立即退出 ${member().name} 的所有会话。`}
                         action="disable"
                         id={props.id}
-                        label="停用账号"
+                        label="确认停用"
                         secondary
                         confirm="停用后该成员将无法登录"
                       />

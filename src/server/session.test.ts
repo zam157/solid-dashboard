@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { snapshot } from './snapshot'
 import { handleApi } from './api'
 import { initializeAdmin, openDatabase, type Database } from './database'
 
@@ -114,7 +115,7 @@ it('blocks disabled members until re-enabled', async () => {
   expect((await call('login', '', { email: address, password })).status).toBe(400)
   expect((await admin.manage({ action: 'enable', id })).status).toBe(200)
   const enabled = await (await call('users', admin.cookie)).json()
-  expect(enabled.find((member: { id: string }) => member.id === id).disabled).toBe(false)
+  expect(enabled.rows.find((member: { id: string }) => member.id === id).disabled).toBe(false)
 })
 
 it('enforces custom grants on every request and rejects stale drafts', async () => {
@@ -178,7 +179,7 @@ it('denies stale forms after switching accounts and scopes read-only responses',
     ).status,
   ).toBe(403)
   const users = await (await call('users', user.cookie)).json()
-  expect(Object.keys(users[0]).sort()).toEqual([
+  expect(Object.keys(users.rows[0]).sort()).toEqual([
     'disabled',
     'email',
     'id',
@@ -206,5 +207,101 @@ it('protects built-in roles and cannot grant administrative actions to a custom 
     name: 'Limited',
     permissions: 'users.manage',
   })
-  expect((await result.json()).roles.at(-1).permissions).toEqual([])
+  expect(result.ok).toBe(true)
+  const listing = await (await call('roles?filter=custom', admin.cookie)).json()
+  expect(listing.rows[0].permissions).toEqual([])
+})
+
+it('paginates stable filtered results without exposing all profiles in the workspace', async () => {
+  const admin = await login()
+  const insert = data.db
+    .prepare(`INSERT INTO user (id,name,email,emailVerified,createdAt,updatedAt,role,banned)
+    VALUES (?,?,?,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'user',?)`)
+  for (let i = 0; i < 13; i++) {
+    const name = 'Member' + String(i).padStart(2, '0')
+    insert.run(randomUUID(), name, name + '@example.com', Number(i === 12))
+  }
+  const result = await (await admin.manage({ action: 'role', name: 'Support' })).json()
+  expect(result.users).toHaveLength(5)
+  expect(result.total).toBe(14)
+  const page = await (
+    await call('users?q=member&filter=active&sort=name&direction=desc&page=2&size=5', admin.cookie)
+  ).json()
+  expect(page).toMatchObject({ page: 2, total: 12, size: 5 })
+  expect(page.rows.map((row: { name: string }) => row.name)).toEqual([
+    'Member06',
+    'Member05',
+    'Member04',
+    'Member03',
+    'Member02',
+  ])
+  const member = await (await call('member?id=' + page.rows[0].id, admin.cookie)).json()
+  expect(member.name).toBe('Member06')
+  const roles = await (await call('roles?filter=custom&q=supp', admin.cookie)).json()
+  expect(roles).toMatchObject({ total: 1, rows: [{ name: 'Support' }] })
+  for (const invalid of [
+    'sort=constructor',
+    'size=9999',
+    'page=-2',
+    'filter=unknown',
+    'direction=other',
+  ])
+    expect((await call('users?' + invalid, admin.cookie)).status).toBe(400)
+  expect((await (await call('users?q=%25', admin.cookie)).json()).total).toBe(0)
+})
+
+it('restricts audit history and excludes passwords, session data and failed form contents', async () => {
+  const admin = await login()
+  const address = 'reader@example.com'
+  await admin.manage({ action: 'create', name: 'Reader', email: address, password, role: 'user' })
+  await call('login', '', { email: address, password: 'incorrect-password' })
+  const reader = await login(address)
+  expect((await call('audit', reader.cookie)).status).toBe(403)
+  expect((await call('audit')).status).toBe(401)
+  expect((await reader.manage({ action: 'reset', id: 'private-input', password })).ok).toBe(false)
+  const history = await (await call('audit', admin.cookie)).json()
+  expect(history.rows).toContainEqual(
+    expect.objectContaining({
+      actor: '管理员',
+      action: '创建成员',
+      success: true,
+      target: expect.stringContaining('Reader'),
+    }),
+  )
+  const failures = await (await call('audit?filter=failure', admin.cookie)).json()
+  expect(failures.rows).toMatchObject([
+    { actor: 'Reader', action: '重置密码', success: false },
+    { actor: '未登录', action: '登录', success: false },
+  ])
+  const raw = JSON.stringify(data.db.prepare('SELECT * FROM dashboard_audit').all())
+  for (const value of [
+    password,
+    address,
+    'incorrect-password',
+    'private-input',
+    reader.scope,
+    reader.cookie,
+  ])
+    expect(raw).not.toContain(value)
+})
+
+it('restores an online SQLite backup to a new database with usable accounts and revoked sessions', async () => {
+  const admin = await login()
+  await admin.manage({ action: 'role', name: 'Operations', permissions: 'users.edit' })
+  const backup = join(directory, 'backup.sqlite')
+  const restored = join(directory, 'restored.sqlite')
+  await snapshot(path, backup, 'backup')
+  await expect(snapshot(backup, path, 'restore')).rejects.toThrow('已存在')
+  await admin.manage({ action: 'role', name: 'After snapshot' })
+  await snapshot(backup, restored, 'restore')
+  expect(await (await call('session', admin.cookie)).json()).toBe(admin.scope)
+  data.db.close()
+  data = await openDatabase(secret, origin, restored)
+  expect(await (await call('session', admin.cookie)).json()).toBeNull()
+  const fresh = await login()
+  const roles = await (await call('roles?filter=custom', fresh.cookie)).json()
+  expect(roles.rows).toMatchObject([
+    { name: 'Operations', permissions: ['users.edit', 'users.read'] },
+  ])
+  expect((await (await call('audit?q=保存角色', fresh.cookie)).json()).total).toBe(1)
 })

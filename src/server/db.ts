@@ -5,21 +5,12 @@ import {
   canEdit,
   grants,
   type Grant,
-  type Member,
-  type Permission,
   type Principal,
-  type Role,
   type Workspace,
 } from '../lib/access'
 import type { Database } from './database'
-
-export class RequestError extends Error {
-  status: number
-  constructor(message: string, status = 400) {
-    super(message)
-    this.status = status
-  }
-}
+import { RequestError, requireAccess } from './permissions'
+import { findRole, findMember, previewMembers, usersPage, rolesPage, auditPage } from './tables'
 
 function field(form: FormData, key: string, max = 80, optional = false) {
   const value = form.get(key)
@@ -36,24 +27,11 @@ export function passwordOf(form: FormData) {
   return password
 }
 
-function roles({ db }: Database): Role[] {
-  const rows = db.prepare('SELECT id, name, permissions FROM dashboard_role ORDER BY name').all()
-  return [
-    ...builtins,
-    ...rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      builtin: false,
-      permissions: JSON.parse(String(row.permissions)) as Grant[],
-    })),
-  ]
-}
-
 export async function identify(data: Database, headers: Headers): Promise<Principal | null> {
   const result = await data.auth.api.getSession({ headers })
   if (!result || result.user.banned) return null
   const { user, session } = result
-  const role = roles(data).find((item) => item.id === user.role)
+  const role = findRole(data, user.role ?? '')
   if (!role) return null
   const scope = createHash('sha256')
     .update(JSON.stringify([session.id, user.id, role]))
@@ -68,57 +46,64 @@ export async function identify(data: Database, headers: Headers): Promise<Princi
   }
 }
 
-function requireAccess(actor: Principal, permission: Permission) {
-  if (!can(actor, permission)) throw new RequestError('没有执行此操作的权限', 403)
-}
-
-export function listUsers(data: Database, actor: Principal): Member[] {
-  requireAccess(actor, 'users.read')
-  const names = new Map(roles(data).map((role) => [role.id, role.name]))
-  return data.db
-    .prepare('SELECT id, name, email, title, role, banned FROM user ORDER BY createdAt,id')
-    .all()
-    .map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      email: String(row.email),
-      title: String(row.title ?? ''),
-      roleId: String(row.role),
-      roleName: names.get(String(row.role)) ?? '未分配',
-      disabled: Boolean(row.banned),
-    }))
-}
-
-export function workspace(data: Database, actor: Principal): Workspace {
-  return {
+export function workspace(data: Database, actor: Principal, path?: string): Workspace {
+  const { db } = data
+  const visible = can(actor, 'users.read')
+  const stats = visible
+    ? db.prepare("SELECT count(*) total, count(nullif(trim(title),'')) completed FROM user").get()
+    : null
+  const initialUsers = visible && path === '/users' ? usersPage(data, actor) : undefined
+  const result: Workspace = {
     actor,
-    users: can(actor, 'users.read') ? listUsers(data, actor) : [],
-    roles: can(actor, 'roles.read') ? roles(data) : [],
+    users: initialUsers?.rows.slice(0, 5) ?? (visible ? previewMembers(data, actor) : []),
+    total: Number(stats?.total ?? 0),
+    completed: Number(stats?.completed ?? 0),
+    roles: can(actor, 'users.manage')
+      ? [
+          ...builtins.map(({ id, name }) => ({ id, name })),
+          ...db
+            .prepare('SELECT id,name FROM dashboard_role ORDER BY name')
+            .all()
+            .map((row) => ({ id: String(row.id), name: String(row.name) })),
+        ]
+      : [],
   }
+  if (initialUsers) result.initial = { users: initialUsers }
+  if (visible && path?.startsWith('/users/'))
+    result.initial = { member: findMember(data, actor, path.slice(7)) }
+  if (path === '/roles' && can(actor, 'roles.read'))
+    result.initial = { roles: rolesPage(data, actor) }
+  if (path === '/audit' && can(actor, 'audit.read'))
+    result.initial = { audit: auditPage(data, actor) }
+  return result
 }
 
 function saveRole(data: Database, actor: Principal, form: FormData) {
   requireAccess(actor, 'roles.manage')
   const id = field(form, 'id', 80, true)
-  const existing = roles(data)
-  if (id && !existing.some((role) => role.id === id && !role.builtin))
-    throw new RequestError('无法修改内置或不存在的角色')
+  const existing = id && findRole(data, id)
+  if (id && (!existing || existing.builtin)) throw new RequestError('无法修改内置或不存在的角色')
   const name = field(form, 'name', 32)
-  if (existing.some((role) => role.id !== id && role.name.toLowerCase() === name.toLowerCase()))
+  if (
+    builtins.some((role) => role.name === name) ||
+    data.db.prepare('SELECT 1 FROM dashboard_role WHERE id<>? AND name=?').get(id, name)
+  )
     throw new RequestError('角色名称已存在')
   const permissions = (Object.keys(grants) as Grant[]).filter((key) =>
     form.getAll('permissions').includes(key),
   )
   if (permissions.includes('users.edit') && !permissions.includes('users.read'))
     permissions.push('users.read')
+  const roleId = id || randomUUID()
   data.db
     .prepare(`INSERT INTO dashboard_role (id,name,permissions) VALUES (?,?,?)
     ON CONFLICT(id) DO UPDATE SET name=excluded.name, permissions=excluded.permissions`)
-    .run(id || randomUUID(), name, JSON.stringify(permissions))
+    .run(roleId, name, JSON.stringify(permissions))
+  return roleId
 }
 
 function roleFrom(data: Database, form: FormData) {
-  const role = roles(data).find((role) => role.id === form.get('role'))
+  const role = findRole(data, field(form, 'role'))
   if (!role) throw new RequestError('请选择有效角色')
   return role.id
 }
@@ -133,13 +118,13 @@ export async function update(data: Database, actor: Principal, headers: Headers,
     const name = field(form, 'name')
     const password = passwordOf(form)
     const role = roleFrom(data, form)
-    await auth.api.createUser({
+    const result = await auth.api.createUser({
       body: { email, name, password, data: { role, title: field(form, 'title', 120, true) } },
     })
-    return
+    return result.user.id
   }
   const userId = field(form, 'id')
-  const target = listUsers(data, actor).find((member) => member.id === userId)
+  const target = findMember(data, actor, userId)
   if (!target) throw new RequestError('成员不存在', 404)
   if (action === 'edit') {
     if (!canEdit(actor, target)) throw new RequestError('没有修改该成员的权限', 403)
