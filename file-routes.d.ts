@@ -41,10 +41,11 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[...404]"), Extract<"route", keyof typeof import("./src/routes/[...404]")>>>;
     },
     {
-      path: "/api/users";
+      path: "/api/:action";
       page: false;
-      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/users"), Extract<"GET", keyof typeof import("./src/routes/api/users")>>>;
-      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/users"), Extract<"GET", keyof typeof import("./src/routes/api/users")>>>;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/[action]"), Extract<"GET", keyof typeof import("./src/routes/api/[action]")>>>;
+      $POST: FileRouteLazyRef<Pick<typeof import("./src/routes/api/[action]"), Extract<"POST", keyof typeof import("./src/routes/api/[action]")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/[action]"), Extract<"GET", keyof typeof import("./src/routes/api/[action]")>>>;
       $$route?: undefined;
     },
     {
@@ -52,6 +53,12 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/index"), Extract<"default", keyof typeof import("./src/routes/index")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/index"), Extract<"route", keyof typeof import("./src/routes/index")>>>;
+    },
+    {
+      path: "/roles";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/roles"), Extract<"default", keyof typeof import("./src/routes/roles")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/roles"), Extract<"route", keyof typeof import("./src/routes/roles")>>>;
     },
     {
       path: "/users";
@@ -90,6 +97,14 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[...404]"), Extract<"default", keyof typeof import("./src/routes/[...404]")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[...404]"), Extract<"route", keyof typeof import("./src/routes/[...404]")>>>;
+      children?: undefined;
+    },
+    {
+      path: "/roles";
+      id: "/roles";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/roles"), Extract<"default", keyof typeof import("./src/routes/roles")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/roles"), Extract<"route", keyof typeof import("./src/routes/roles")>>>;
       children?: undefined;
     },
     {

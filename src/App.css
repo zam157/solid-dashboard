@@ -160,7 +160,7 @@
 }
 
 @container (min-width: 40rem) {
-  .overview-stats {
+  .overview-stats:has(> :nth-child(3)) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
@@ -172,7 +172,7 @@
 @container (width < 32rem) {
   .overview,
   .overview-content,
-  .overview-stats {
+  .overview-stats:has(> :nth-child(3)) {
     gap: 0.75rem;
   }
 
@@ -276,7 +276,6 @@
 }
 
 .row-chevron {
-  margin-inline-start: auto;
   color: var(--muted-foreground);
 }
 
@@ -400,4 +399,18 @@ a[download] {
 
 .account-check {
   color: var(--primary);
+}
+
+.account-checkbox {
+  border-color: var(--control-outline);
+}
+
+.account-checkbox[data-checked] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.button:disabled {
+  opacity: 0.6;
 }

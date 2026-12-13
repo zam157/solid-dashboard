@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "admin:init": "node --env-file-if-exists=.env scripts/admin.ts",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env dist/server/node.js",
     "test": "vitest",
@@ -16,12 +17,12 @@
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run"
   },
   "dependencies": {
-    "@remix-run/cookie": "^1.0.2",
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.5",
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/solid": "0.1.0-beta.25",
+    "better-auth": "^1.7.30",
     "solid-js": "2.0.5",
     "valibot": "^1.4.2"
   },

@@ -1,74 +1,94 @@
-import { Button } from '@ui-sdk/solid/button'
-import { Field, FieldError, FieldLabel } from '@ui-sdk/solid/field'
-import { Input } from '@ui-sdk/solid/input'
-import { Show, createMemo, isPending } from 'solid-js'
-
+import { Show, createMemo } from 'solid-js'
 import MemberAvatar from '../components/MemberAvatar'
-import { getCurrentUser, getUser, renameUser } from '../lib/users'
+import { ManageForm, PasswordField, TextField } from '../components/AccountForm'
+import RolePicker from '../components/RolePicker'
+import { can, canEdit } from '../lib/access'
+import { useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
-export default function User(props: { id: string }) {
-  const user = createMemo(() => getUser(props.id))
-  const currentUser = createMemo(() => getCurrentUser())
+export default function MemberDetail(props: { id: string }) {
+  const { state } = useWorkspace()
+  const actor = () => state().actor
+  const user = createMemo(() => state().users.find((item) => item.id === props.id))
+  const manage = () => can(actor(), 'users.manage') && props.id !== actor().id
 
   return (
-    <div class="grid gap-3">
+    <div class="grid min-w-0 gap-3">
       <a class="action-link inline-flex w-fit items-center gap-1 text-sm" href={paths.users()}>
         <span class="i-lucide-arrow-left size-3.5" aria-hidden="true" />
         返回成员列表
       </a>
-      <section class="panel p-4 lg:p-5" aria-busy={isPending(user) ? 'true' : 'false'}>
-        <Show when={user()} fallback={<p class="muted">找不到该成员。</p>}>
-          {(member) => (
-            <>
-              <div class="flex items-center gap-3">
+      <Show when={user()} fallback={<p class="muted">找不到该成员。</p>}>
+        {(member) => (
+          <>
+            <section class="panel grid min-w-0 gap-5 p-4 lg:p-5">
+              <div class="flex min-w-0 items-center gap-3">
                 <MemberAvatar name={member().name} large />
                 <div class="min-w-0">
                   <h2 class="break-words text-lg font-semibold">{member().name}</h2>
-                  <p class="muted mt-1 text-sm">{member().title}</p>
+                  <p class="muted break-words text-sm">{member().email}</p>
+                  <p class="muted text-xs">
+                    {member().roleName} · {member().disabled ? '已停用' : '正常'}
+                  </p>
                 </div>
               </div>
               <Show
-                when={currentUser()}
-                fallback={
-                  <p class="muted mt-4 text-sm">
-                    <a class="action-link" href={paths()}>
-                      登录演示
-                    </a>
-                    后可修改姓名。
-                  </p>
-                }
+                when={canEdit(actor(), member())}
+                fallback={<p class="muted text-sm">{member().title || '暂无简介'}</p>}
               >
-                <form
-                  class="mt-4 grid max-w-sm gap-3"
-                  action={renameUser.with(props.id)}
-                  method="post"
-                >
-                  <Field class="grid gap-2" name="name">
-                    <FieldLabel class="field-label">姓名</FieldLabel>
-                    <Input
-                      class="field-control"
-                      defaultValue={member().name}
-                      maxlength={80}
-                      pattern=".*\S.*"
-                      required
+                <div class="w-full min-w-0 max-w-md">
+                  <ManageForm action="edit" id={props.id} label="保存修改">
+                    <TextField label="姓名" name="name" value={member().name} />
+                    <TextField
+                      label="简介"
+                      name="title"
+                      value={member().title}
+                      max={120}
+                      optional
                     />
-                    <FieldError class="field-error" match="valueMissing">
-                      请输入姓名。
-                    </FieldError>
-                    <FieldError class="field-error" match="patternMismatch">
-                      请输入至少一个非空白字符。
-                    </FieldError>
-                  </Field>
-                  <Button class="button button-primary w-fit" type="submit">
-                    保存姓名
-                  </Button>
-                </form>
+                    <Show when={manage()}>
+                      <RolePicker roles={state().roles} value={member().roleId} />
+                    </Show>
+                  </ManageForm>
+                </div>
               </Show>
-            </>
-          )}
-        </Show>
-      </section>
+            </section>
+            <Show when={manage()}>
+              <section class="panel grid min-w-0 items-start gap-5 p-4 lg:grid-cols-2 lg:p-5">
+                <div class="grid min-w-0 gap-3">
+                  <h2 class="font-semibold">重置密码</h2>
+                  <ManageForm
+                    action="reset"
+                    label="重置密码"
+                    id={props.id}
+                    secondary
+                    confirm="重置后将退出该成员的所有会话"
+                  >
+                    <PasswordField />
+                  </ManageForm>
+                </div>
+                <div class="grid gap-3">
+                  <h2 class="font-semibold">账号状态</h2>
+                  <Show
+                    when={member().disabled}
+                    fallback={
+                      <ManageForm
+                        action="disable"
+                        id={props.id}
+                        label="停用账号"
+                        secondary
+                        confirm="停用后该成员将无法登录"
+                      />
+                    }
+                  >
+                    <ManageForm action="enable" id={props.id} label="启用账号" secondary />
+                  </Show>
+                </div>
+              </section>
+            </Show>
+          </>
+        )}
+      </Show>
     </div>
   )
 }

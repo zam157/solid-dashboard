@@ -19,11 +19,11 @@ it('exposes desktop collapse and keeps destination names in the icon rail', asyn
   const { container } = render(() => (
     <Sidebar
       navigationLabel="主导航"
-      brand={{ href: '/', label: 'Dashboard', detail: '演示工作区', icon: () => <span /> }}
+      brand={{ href: '/', label: 'Dashboard', detail: '管理工作区', icon: () => <span /> }}
       account={{
-        href: '/#demo-session-heading',
-        label: '访客',
-        detail: '登录演示',
+        href: '/users/1',
+        label: '张三',
+        detail: '只读成员',
         icon: () => <span />,
       }}
       groups={[
@@ -52,10 +52,7 @@ it('exposes desktop collapse and keeps destination names in the icon rail', asyn
     )
   })
   expect(screen.getByRole('link', { name: '成员' })).toHaveAttribute('href', '/members')
-  expect(screen.getByRole('link', { name: '访客' })).toHaveAttribute(
-    'href',
-    '/#demo-session-heading',
-  )
+  expect(screen.getByRole('link', { name: '张三' })).toHaveAttribute('href', '/users/1')
 
   const expanded = await agent.act({ steps: [{ ref: '展开侧栏', action: 'press' }] })
   expect(expanded.ok, expanded.error?.message).toBe(true)

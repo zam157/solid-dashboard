@@ -4,6 +4,7 @@ import type { WorkspaceTab } from '../components/workspace/WorkspaceTabs'
 import UsersLayout from './UsersLayout'
 
 const Overview = lazy(() => import('./Overview'))
+const Roles = lazy(() => import('./Roles'))
 const Members = lazy(() => import('./Members'))
 const MemberDetail = lazy(() => import('./MemberDetail'))
 
@@ -23,6 +24,8 @@ export function matchWorkspaceTab(
   switch (match.route.info?.page) {
     case 'overview':
       return homeTab
+    case 'roles':
+      return { path, label: '角色管理', icon: 'i-lucide-shield-check', render: () => <Roles /> }
     case 'members':
       return {
         path,

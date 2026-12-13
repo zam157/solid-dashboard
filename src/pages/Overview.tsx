@@ -1,15 +1,15 @@
-import { Button } from '@ui-sdk/solid/button'
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 
 import { DashboardPanel, PageHeader, StatCard } from '../components/dashboard/Dashboard'
 import PeriodPicker from '../components/dashboard/PeriodPicker'
 import TrafficChart from '../components/dashboard/TrafficChart'
-import DemoAccountPicker from '../components/DemoAccountPicker'
 import MemberAvatar from '../components/MemberAvatar'
 import MemberList from '../components/MemberList'
 import { getDemoTraffic, trafficCsv, trafficReport } from '../lib/traffic'
-import { getCurrentUser, getUsers, login, logout } from '../lib/users'
+import { can } from '../lib/access'
+import { SubmitForm, TextField, PasswordField } from '../components/AccountForm'
+import { useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
 function PeriodChange(props: { current: number; previous: number }) {
@@ -33,8 +33,10 @@ function PeriodChange(props: { current: number; previous: number }) {
 }
 
 export default function Overview() {
-  const currentUser = createMemo(() => getCurrentUser())
-  const users = createMemo(() => getUsers())
+  const { state } = useWorkspace()
+  const actor = () => state().actor
+  const users = () => state().users
+  const visible = () => can(actor(), 'users.read')
   const completed = createMemo(() => users().filter((user) => user.title.trim()).length)
   const completion = () => Math.round((completed() * 100) / Math.max(users().length, 1))
   const history = createMemo(() => getDemoTraffic())
@@ -73,88 +75,87 @@ export default function Overview() {
         >
           <PeriodChange current={report().totals.visitors} previous={report().previous.visitors} />
         </StatCard>
-        <StatCard label="团队成员" icon="i-lucide-users-round" value={users().length}>
-          <div class="avatar-stack flex" aria-hidden="true">
-            <For each={users().slice(0, 3)} keyed={(user) => user.id}>
-              {(user) => <MemberAvatar name={user().name} />}
-            </For>
-          </div>
-          <a class="inline-flex items-center gap-0.5 hover:text-foreground" href={paths.users()}>
-            查看<span class="sr-only">成员</span>
-            <span class="i-lucide-arrow-up-right size-3" aria-hidden="true" />
-          </a>
-        </StatCard>
-        <StatCard label="简介完成率" icon="i-lucide-contact-round" value={`${completion()}%`}>
-          <Meter class="flex-1" aria-label="简介完成率" value={completion()}>
-            <MeterTrack class="metric-track">
-              <MeterIndicator class="metric-fill" />
-            </MeterTrack>
-          </Meter>
-          {completed()} / {users().length}
-        </StatCard>
+        <Show when={visible()}>
+          <StatCard label="团队成员" icon="i-lucide-users-round" value={users().length}>
+            <div class="avatar-stack flex" aria-hidden="true">
+              <For each={users().slice(0, 3)} keyed={(user) => user.id}>
+                {(user) => <MemberAvatar name={user().name} />}
+              </For>
+            </div>
+            <a class="inline-flex items-center gap-0.5 hover:text-foreground" href={paths.users()}>
+              查看<span class="sr-only">成员</span>
+              <span class="i-lucide-arrow-up-right size-3" aria-hidden="true" />
+            </a>
+          </StatCard>
+          <StatCard label="简介完成率" icon="i-lucide-contact-round" value={`${completion()}%`}>
+            <Meter class="flex-1" aria-label="简介完成率" value={completion()}>
+              <MeterTrack class="metric-track">
+                <MeterIndicator class="metric-fill" />
+              </MeterTrack>
+            </Meter>
+            {completed()} / {users().length}
+          </StatCard>
+        </Show>
       </section>
 
-      <TrafficChart rows={report().current} />
+      <div class="grid gap-2">
+        <TrafficChart rows={report().current} />
+        <p class="muted text-xs">访问量与访客数为演示数据。</p>
+      </div>
 
-      <div class="overview-content grid grid-cols-1 gap-4">
+      <div class={['grid grid-cols-1 gap-4', { 'overview-content': visible() }]}>
+        <Show when={visible()}>
+          <DashboardPanel
+            title="团队成员"
+            actions={
+              <a
+                class="muted inline-flex items-center gap-1.5 text-xs hover:text-foreground"
+                href={paths.users()}
+              >
+                查看全部 <span class="i-lucide-arrow-right size-3.5" aria-hidden="true" />
+              </a>
+            }
+          >
+            <MemberList members={users().slice(0, 5)} />
+          </DashboardPanel>
+        </Show>
         <DashboardPanel
-          title="团队成员"
+          title="当前账号"
           actions={
-            <a
-              class="muted inline-flex items-center gap-1.5 text-xs hover:text-foreground"
-              href={paths.users()}
-            >
-              查看全部 <span class="i-lucide-arrow-right size-3.5" aria-hidden="true" />
-            </a>
-          }
-        >
-          <MemberList members={users().slice(0, 5)} />
-        </DashboardPanel>
-
-        <DashboardPanel
-          id="demo-session-heading"
-          title="演示登录"
-          actions={
-            <span class="session-status" data-signed-in={currentUser() ? '' : undefined}>
-              {currentUser() ? '已登录' : '访客模式'}
+            <span class="session-status" data-signed-in="">
+              已登录
             </span>
           }
         >
-          <div class="session-body">
-            <Show
-              when={currentUser()}
-              fallback={
-                <Show when={users().length} fallback={<p class="muted text-sm">暂无可用账号</p>}>
-                  <form class="grid gap-3" action={login} method="post">
-                    <DemoAccountPicker accounts={users()} />
-                    <Button class="button button-primary gap-2" type="submit">
-                      <span class="i-lucide-log-in size-4" aria-hidden="true" />
-                      登录演示
-                    </Button>
-                    <p class="muted text-xs">登录后可以修改成员姓名。</p>
-                  </form>
-                </Show>
-              }
-            >
-              {(user) => (
-                <div class="grid gap-4">
-                  <a
-                    class="flex items-center gap-3 text-sm font-medium"
-                    href={paths.users(user().id)}
-                  >
-                    <MemberAvatar name={user().name} />
-                    <span class="min-w-0 break-words">{user().name}</span>
-                  </a>
-                  <p class="muted text-xs">已登录演示账号，可以修改成员姓名。</p>
-                  <form action={logout} method="post">
-                    <Button class="button button-secondary w-full gap-2" type="submit">
-                      <span class="i-lucide-log-out size-4" aria-hidden="true" />
-                      退出登录
-                    </Button>
-                  </form>
-                </div>
-              )}
-            </Show>
+          <div class="session-body grid gap-4">
+            <div class="flex items-center gap-3">
+              <MemberAvatar name={actor().name} />
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium">{actor().name}</p>
+                <p class="muted truncate text-xs">{actor().email}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-3 border-t border-border pt-4 text-sm">
+              <span class="muted shrink-0">角色</span>
+              <span class="truncate">{actor().role.name}</span>
+            </div>
+            <details class="text-sm">
+              <summary class="font-medium">修改我的密码</summary>
+              <div class="mt-3">
+                <SubmitForm path="/api/password" label="修改密码">
+                  <input type="hidden" name="scope" value={actor().scope} />
+                  <TextField
+                    label="当前密码"
+                    type="password"
+                    name="currentPassword"
+                    max={128}
+                    autocomplete="current-password"
+                  />
+                  <PasswordField />
+                  <p class="muted text-xs">保存后会退出其他设备，并重新加载工作区。</p>
+                </SubmitForm>
+              </div>
+            </details>
           </div>
         </DashboardPanel>
       </div>

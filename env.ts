@@ -12,8 +12,8 @@ import * as v from 'valibot'
 // baked into the bundle. Generated types land in solid-env.d.ts.
 export default {
   server: {
-    // Comma-separated, newest first — see src/server/session.ts for the
-    // rotation story. Generate one: `openssl rand -base64 32`.
+    BETTER_AUTH_URL: v.optional(v.pipe(v.string(), v.url()), 'http://localhost:3000'),
+    DATABASE_PATH: v.optional(v.pipe(v.string(), v.minLength(1)), '.data/dashboard.sqlite'),
     SESSION_SECRET: v.pipe(v.string(), v.minLength(32)),
   },
   client: {

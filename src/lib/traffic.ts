@@ -1,13 +1,10 @@
-import { query } from '@solidjs/router'
-
 export interface TrafficDay {
   date: string
   views: number
   visitors: number
 }
 
-export const getDemoTraffic = query(async (): Promise<TrafficDay[]> => {
-  'use server'
+export function getDemoTraffic(): TrafficDay[] {
   // Two consecutive 30-day periods ending yesterday, using the dashboard's UTC+8 calendar.
   const views = [
     320, 418, 378, 305, 461, 525, 362, 293, 330, 385, 434, 506, 426, 332, 360, 460, 542, 414, 363,
@@ -22,7 +19,7 @@ export const getDemoTraffic = query(async (): Promise<TrafficDay[]> => {
     views: count,
     visitors: Math.round(count * [0.56, 0.62, 0.48, 0.53, 0.6, 0.51, 0.46][i % 7]),
   }))
-}, 'demo-traffic')
+}
 
 export function trafficReport(history: TrafficDay[], days: number) {
   const current = history.slice(-days)

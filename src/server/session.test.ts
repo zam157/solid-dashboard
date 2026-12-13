@@ -1,177 +1,210 @@
-/**
- * The session helper against the REAL @solidjs/web server runtime: every
- * test drives a full request/response cycle — a web `Request` into
- * `createRequestEvent`, the helper running inside `provideRequestEvent`'s
- * scope, the outgoing `Response` derived by `commitEventResponse` (the
- * same fold server-function responses take), and the NEXT request
- * carrying the previous response's Set-Cookie — not a mocked event bag.
- *
- * The secrets live in process.env.SESSION_SECRET (comma-separated,
- * newest first), read through the virtual:solid-env/server contract at module
- * init — so each test loads a fresh copy of the module via
- * `loadSession(secret)` to pin its own secret list, which is also
- * exactly how a rotation deployment behaves (new process, new list).
- */
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { commitEventResponse, createRequestEvent } from '@solidjs/web'
-import { provideRequestEvent } from '@solidjs/web/storage'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { handleApi } from './api'
+import { initializeAdmin, openDatabase, type Database } from './database'
 
-type SessionModule = typeof import('./session')
+const origin = 'http://localhost:3000'
+const secret = randomUUID()
+const password = randomUUID()
+const email = 'admin@example.com'
+let data: Database
+let directory: string
+let path: string
 
-async function loadSession(secret: string): Promise<SessionModule> {
-  process.env.SESSION_SECRET = secret
-  vi.resetModules()
-  return import('./session')
-}
-
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'dashboard-'))
+  path = join(directory, 'test.sqlite')
+  data = await openDatabase(secret, origin, path)
+  await initializeAdmin(data, email, password)
+})
 afterEach(() => {
-  vi.useRealTimers()
-  delete process.env.SESSION_SECRET
+  data.db.close()
+  rmSync(directory, { recursive: true, force: true })
 })
 
-/** One full server round trip: request in, handler under the event scope, Response out. */
-async function runRequest<T>(
-  request: Request,
-  handler: () => Promise<T>,
-): Promise<{ result: T; response: Response }> {
-  const event = createRequestEvent(request)
-  return provideRequestEvent(event, async () => {
-    const result = await handler()
-    const response = commitEventResponse(new Response('ok'), event)
-    return { result, response }
-  })
+function call(endpoint: string, cookie = '', fields?: Record<string, string>, source = origin) {
+  return handleApi(
+    data,
+    new Request(origin + '/api/' + endpoint, {
+      method: fields ? 'POST' : 'GET',
+      headers: { cookie, origin: source },
+      body: fields ? new URLSearchParams(fields) : undefined,
+    }),
+  )
 }
 
-/** Extracts the session cookie pair ("session=...") from a response, ready for a Cookie header. */
-function sessionPair(response: Response): string {
-  const entries = response.headers.getSetCookie().filter((c) => c.startsWith('session='))
-  expect(entries.length).toBeGreaterThan(0)
-  return entries[entries.length - 1].split(';')[0]
+async function login(address = email, pass = password) {
+  const response = await call('login', '', { email: address, password: pass })
+  expect(response.status, await response.text()).toBe(200)
+  const cookies = response.headers.getSetCookie()
+  expect(cookies.join(' ')).toContain('HttpOnly')
+  const cookie = cookies.map((entry) => entry.split(';')[0]).join('; ')
+  const scope = await (await call('session', cookie)).json()
+  expect(scope).toBeTruthy()
+  return {
+    cookie,
+    scope,
+    manage: (fields: Record<string, string>) => call('manage', cookie, { scope, ...fields }),
+  }
 }
 
-describe('session helper (real request/response cycle)', () => {
-  it('login sets a signed, attribute-correct session cookie on the outgoing response', async () => {
-    const { setSession } = await loadSession('secret-one')
-    const { response } = await runRequest(new Request('http://localhost/login'), () =>
-      setSession({ userId: 'user_1' }),
-    )
-    const [cookie] = response.headers.getSetCookie()
-    expect(cookie).toMatch(/^session=/)
-    expect(cookie).toContain('HttpOnly')
-    expect(cookie).toContain('Secure')
-    expect(cookie).toContain('SameSite=Lax')
-    expect(cookie).toContain('Path=/')
-    expect(cookie).toContain(`Max-Age=${60 * 60 * 24 * 7}`)
-    // signed: value.signature, neither readable as plain JSON
-    expect(cookie.split(';')[0]).toMatch(/^session=[^;]+\.[^;.]+$/)
+it('keeps an administrator and session through restart, rejects repeat initialization and logout replay', async () => {
+  const admin = await login()
+  data.db.close()
+  data = await openDatabase(secret, origin, path)
+  await expect(initializeAdmin(data, email, password)).rejects.toThrow('已有账号')
+  expect(await (await call('session', admin.cookie)).json()).toBe(admin.scope)
+  expect((await call('logout', admin.cookie, {})).status).toBe(200)
+  expect((await call('users', admin.cookie)).status).toBe(401)
+})
+
+it('denies anonymous, tampered, expired and cross-origin requests', async () => {
+  expect((await call('users')).status).toBe(401)
+  expect((await call('manage', '', { action: 'create' })).status).toBe(401)
+  expect((await call('login', '', { email, password }, 'https://example.net')).status).toBe(403)
+  const admin = await login()
+  expect((await call('users', admin.cookie + 'x')).status).toBe(401)
+  data.db.exec('UPDATE session SET expiresAt=0')
+  expect((await call('users', admin.cookie)).status).toBe(401)
+})
+
+it('protects administrator operations and revokes sessions on password reset', async () => {
+  const admin = await login()
+  const address = 'reader@example.com'
+  const result = await admin.manage({
+    action: 'create',
+    name: 'Reader',
+    email: address,
+    password,
+    role: 'user',
   })
+  const body = await result.json()
+  expect(body.users).toHaveLength(2)
+  const id = body.users.find((member: { email: string }) => member.email === address).id
+  expect((await admin.manage({ action: 'disable', id: body.actor.id })).status).toBe(400)
+  const reader = await login(address)
+  expect((await reader.manage({ action: 'edit', name: 'No', id })).status).toBe(403)
+  expect((await reader.manage({ action: 'reset', password, id })).status).toBe(403)
+  expect((await call('roles', reader.cookie)).status).toBe(403)
+  const next = randomUUID()
+  expect((await admin.manage({ action: 'reset', id, password: next })).status).toBe(200)
+  expect((await call('users', reader.cookie)).status).toBe(401)
+  await login(address, next)
+})
 
-  it('the next request carrying the cookie reads the session back', async () => {
-    const session = await loadSession('secret-one')
-    const login = await runRequest(new Request('http://localhost/login'), () =>
-      session.setSession({ userId: 'user_1' }),
-    )
-    const { result } = await runRequest(
-      new Request('http://localhost/me', {
-        headers: { cookie: sessionPair(login.response) },
-      }),
-      () => session.getSession(),
-    )
-    expect(result).toEqual({ userId: 'user_1' })
+it('blocks disabled members until re-enabled', async () => {
+  const admin = await login()
+  const address = 'other@example.com'
+  const result = await admin.manage({
+    action: 'create',
+    name: 'Other',
+    email: address,
+    password,
+    role: 'user',
   })
+  const id = (await result.json()).users.find(
+    (member: { email: string }) => member.email === address,
+  ).id
+  const fresh = await login(address)
+  expect((await admin.manage({ action: 'disable', id })).status).toBe(200)
+  expect((await call('users', fresh.cookie)).status).toBe(401)
+  expect((await call('login', '', { email: address, password })).status).toBe(400)
+  expect((await admin.manage({ action: 'enable', id })).status).toBe(200)
+  const enabled = await (await call('users', admin.cookie)).json()
+  expect(enabled.find((member: { id: string }) => member.id === id).disabled).toBe(false)
+})
 
-  it('no cookie, foreign cookies, or a tampered value all read as null', async () => {
-    const session = await loadSession('secret-one')
-    const login = await runRequest(new Request('http://localhost/login'), () =>
-      session.setSession({ userId: 'user_1' }),
-    )
-    const pair = sessionPair(login.response)
-    const tampered = pair.replace(/^session=(.)/, (_, c) => `session=${c === 'A' ? 'B' : 'A'}`)
+it('enforces custom grants on every request and rejects stale drafts', async () => {
+  const admin = await login()
+  const created = await (
+    await admin.manage({ action: 'role', name: 'Editor', permissions: 'users.edit' })
+  ).json()
+  const role = created.roles.at(-1).id
+  const address = 'editor@example.com'
+  const result = await (
+    await admin.manage({ action: 'create', name: 'Editor', email: address, password, role })
+  ).json()
+  const id = result.users.find((member: { email: string }) => member.email === address).id
+  const editor = await login(address)
+  expect((await editor.manage({ action: 'edit', id, name: 'Edited' })).status).toBe(200)
+  expect((await editor.manage({ action: 'edit', id, name: 'Edited', role: 'admin' })).status).toBe(
+    403,
+  )
+  expect((await editor.manage({ action: 'role', name: 'Admin' })).status).toBe(403)
+  expect((await admin.manage({ action: 'role', id: role, name: 'Viewer' })).status).toBe(200)
+  expect((await call('users', editor.cookie)).status).toBe(403)
+  expect((await editor.manage({ action: 'edit', id, name: 'Stale' })).status).toBe(409)
+})
 
-    for (const headers of [
-      undefined,
-      { cookie: 'theme=dark; other=1' },
-      { cookie: tampered },
-    ] as const) {
-      const { result } = await runRequest(new Request('http://localhost/me', { headers }), () =>
-        session.getSession(),
-      )
-      expect(result).toBeNull()
-    }
+it('requires the current password and rotates the session after a password change', async () => {
+  const admin = await login()
+  const changed = randomUUID()
+  const fields = { scope: admin.scope, currentPassword: 'not-the-password', password: changed }
+  expect((await call('password', admin.cookie, fields)).ok).toBe(false)
+  const response = await call('password', admin.cookie, { ...fields, currentPassword: password })
+  expect(response.status).toBe(200)
+  expect(response.headers.getSetCookie().length).toBeGreaterThan(0)
+  expect((await call('users', admin.cookie)).status).toBe(401)
+  await login(email, changed)
+})
+
+it('denies stale forms after switching accounts and scopes read-only responses', async () => {
+  const admin = await login()
+  const address = 'readonly@example.com'
+  await admin.manage({
+    action: 'create',
+    name: 'Read only',
+    email: address,
+    password,
+    role: 'user',
   })
+  const user = await login(address)
+  expect(
+    (await call('manage', admin.cookie, { scope: user.scope, action: 'role', name: 'Role' }))
+      .status,
+  ).toBe(409)
+  expect(
+    (
+      await user.manage({
+        action: 'create',
+        email: 'another@example.com',
+        name: 'More',
+        password,
+        role: 'admin',
+      })
+    ).status,
+  ).toBe(403)
+  const users = await (await call('users', user.cookie)).json()
+  expect(Object.keys(users[0]).sort()).toEqual([
+    'disabled',
+    'email',
+    'id',
+    'name',
+    'roleId',
+    'roleName',
+    'title',
+  ])
+})
 
-  it('expiry is enforced server-side even though the cookie is still presented', async () => {
-    const session = await loadSession('secret-one')
-    const login = await runRequest(new Request('http://localhost/login'), () =>
-      session.setSession({ userId: 'user_1' }),
-    )
-    const pair = sessionPair(login.response)
+it('limits repeated login attempts and never accepts an account id as a login', async () => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await call('login', '', { id: '1' })
+    expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie()).toHaveLength(0)
+  }
+  expect((await call('login', '', { email, password })).status).toBe(429)
+})
 
-    // a rogue client keeps sending the cookie after Max-Age
-    vi.useFakeTimers()
-    vi.setSystemTime(Date.now() + (60 * 60 * 24 * 7 + 60) * 1000)
-    const { result } = await runRequest(
-      new Request('http://localhost/me', { headers: { cookie: pair } }),
-      () => session.getSession(),
-    )
-    expect(result).toBeNull()
+it('protects built-in roles and cannot grant administrative actions to a custom role', async () => {
+  const admin = await login()
+  expect((await admin.manage({ action: 'role', id: 'admin', name: 'Changed' })).status).toBe(400)
+  const result = await admin.manage({
+    action: 'role',
+    name: 'Limited',
+    permissions: 'users.manage',
   })
-
-  it("rotation: a cookie signed under the old secret verifies under 'new,old', not under 'new'", async () => {
-    const oldDeploy = await loadSession('old-secret')
-    const login = await runRequest(new Request('http://localhost/login'), () =>
-      oldDeploy.setSession({ userId: 'user_1' }),
-    )
-    const pair = sessionPair(login.response)
-
-    const rotated = await loadSession('new-secret,old-secret')
-    const kept = await runRequest(
-      new Request('http://localhost/me', { headers: { cookie: pair } }),
-      () => rotated.getSession(),
-    )
-    expect(kept.result).toEqual({ userId: 'user_1' })
-
-    const dropped = await loadSession('new-secret')
-    const gone = await runRequest(
-      new Request('http://localhost/me', { headers: { cookie: pair } }),
-      () => dropped.getSession(),
-    )
-    expect(gone.result).toBeNull()
-  })
-
-  it('fresh cookies are signed by the FIRST secret in the list', async () => {
-    const rotated = await loadSession('new-secret,old-secret')
-    const login = await runRequest(new Request('http://localhost/login'), () =>
-      rotated.setSession({ userId: 'user_2' }),
-    )
-    const pair = sessionPair(login.response)
-
-    const newOnly = await loadSession('new-secret')
-    const { result } = await runRequest(
-      new Request('http://localhost/me', { headers: { cookie: pair } }),
-      () => newOnly.getSession(),
-    )
-    expect(result).toEqual({ userId: 'user_2' })
-  })
-
-  it('clearSession expires the cookie on the outgoing response', async () => {
-    const session = await loadSession('secret-one')
-    const { response } = await runRequest(new Request('http://localhost/logout'), () =>
-      session.clearSession(),
-    )
-    const [cookie] = response.headers.getSetCookie()
-    expect(cookie).toMatch(/^session=;/)
-    expect(cookie).toContain('Max-Age=0')
-  })
-
-  it('missing SESSION_SECRET fails loudly at module init', async () => {
-    delete process.env.SESSION_SECRET
-    vi.resetModules()
-    await expect(import('./session')).rejects.toThrow(/SESSION_SECRET is not set/)
-  })
-
-  it('outside a request scope the helpers fail with a directed error', async () => {
-    const { getSession } = await loadSession('secret-one')
-    await expect(getSession()).rejects.toThrow(/no request event/)
-  })
+  expect((await result.json()).roles.at(-1).permissions).toEqual([])
 })
