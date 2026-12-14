@@ -2,6 +2,7 @@ import { createMemo, createSignal } from 'solid-js'
 import { createDraftRegistry } from '../../lib/drafts'
 import type { WorkspaceTab } from './WorkspaceTabs'
 
+export type TabState = ReturnType<typeof createTabState>
 export type CloseMode = 'close' | 'others' | 'right'
 interface CachedPage {
   tab: WorkspaceTab
@@ -46,6 +47,32 @@ export function createTabState(props: {
     }
     return next
   })
+  function restore(saved: WorkspaceTab[], fixed: string[]) {
+    // Keep any already mounted page objects, including the explicit URL.
+    setOpened((live) => {
+      const merged = new Map(saved.map((tab) => [tab.path, tab]))
+      for (const tab of live) merged.set(tab.path, tab)
+      return [...merged.values()]
+    })
+    setPins(fixed)
+  }
+  function movable(from: string, to: string) {
+    return (
+      from !== to &&
+      from !== props.home.path &&
+      to !== props.home.path &&
+      pinned(from) === pinned(to)
+    )
+  }
+  function move(from: string, to: string) {
+    if (!movable(from, to)) return
+    const list = [...opened()]
+    const source = list.findIndex((tab) => tab.path === from)
+    const target = list.findIndex((tab) => tab.path === to)
+    if (source < 0 || target < 0) return
+    list.splice(target, 0, ...list.splice(source, 1))
+    setOpened(list)
+  }
   function targets(path: string, mode: CloseMode) {
     const index = tabs().findIndex((tab) => tab.path === path)
     if (index < 0) return []
@@ -70,6 +97,12 @@ export function createTabState(props: {
     setOpened((previous) => previous.filter((tab) => !items.includes(tab)))
   }
   return {
+    get home() {
+      return props.home
+    },
+    restore,
+    move,
+    movable,
     active,
     tabs,
     cache,

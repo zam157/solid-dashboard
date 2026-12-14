@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
+import { and, inArray, asc, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { audit, roles, user } from './schema'
 import { builtins, type Principal, type Member, type Role, type Permission } from '../lib/access'
 import { defaults, type AuditEvent, type Page, type TableName } from '../lib/tables'
@@ -62,6 +62,12 @@ export async function previewMembers(data: Database, actor: Principal) {
   requireAccess(actor, 'users.read')
   const u = userSource(data)
   return (await data.db.select().from(u).orderBy(u.created, u.id).limit(5)).map(member)
+}
+
+export async function memberNames(data: Database, actor: Principal, ids: string[]) {
+  requireAccess(actor, 'users.read')
+  if (ids.length > 60) throw new RequestError('请求的成员过多')
+  return data.db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, ids))
 }
 
 export async function findMember(data: Database, actor: Principal, id: string) {

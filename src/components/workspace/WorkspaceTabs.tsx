@@ -1,7 +1,16 @@
 import { useNavigate } from '@solidjs/router'
 import { Button } from '@ui-sdk/solid/button'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
-import { Errored, For, Loading, Show, createEffect, onSettled, type ParentProps } from 'solid-js'
+import {
+  Errored,
+  For,
+  Loading,
+  Show,
+  createEffect,
+  onSettled,
+  untrack,
+  type ParentProps,
+} from 'solid-js'
 
 import type { JSX } from '@solidjs/web'
 import { MenuContextTrigger } from '@ui-sdk/solid/menu'
@@ -14,7 +23,8 @@ import {
 } from '../dropdown-menu/DropdownMenu'
 import { PageContext } from '../../lib/drafts'
 import { createDiscardDialog } from './DiscardDialog'
-import { createTabState, type CloseMode } from './tabState'
+import type { TabState, CloseMode } from './tabState'
+import { createTabReorder } from './reorder'
 import './workspace.css'
 
 export interface WorkspaceTab {
@@ -44,16 +54,15 @@ function PageContent(props: ParentProps) {
   )
 }
 
-export default function WorkspaceTabs(
-  props: ParentProps<{ home: WorkspaceTab; current?: WorkspaceTab; cacheLimit?: number }>,
-) {
+export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
   const navigate = useNavigate()
   let strip: HTMLElement | undefined
-  const state = createTabState(props)
+  const state = untrack(() => props.state)
+  const reorder = createTabReorder(state)
   const { active, tabs, forms, pinned, targets } = state
   const { confirm, DiscardDialog } = createDiscardDialog()
   createEffect(
-    () => active(),
+    () => [active(), tabs().findIndex((tab) => tab.path === active())],
     () => {
       const item = strip?.querySelector('[aria-selected="true"]')?.parentElement
       item?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -88,7 +97,7 @@ export default function WorkspaceTabs(
   }
 
   return (
-    <main class="workspace min-w-0" data-fallback={!props.current ? '' : undefined}>
+    <main class="workspace min-w-0" data-fallback={!active() ? '' : undefined}>
       <Tabs
         class="workspace-tabs"
         activation="manual"
@@ -109,12 +118,27 @@ export default function WorkspaceTabs(
           <For each={tabs()} keyed={(tab) => tab.path}>
             {(tab) => (
               <DropdownMenu>
-                <MenuContextTrigger class="workspace-item relative flex items-center rounded-md">
+                <MenuContextTrigger
+                  data-tab-path={tab().path}
+                  data-drop-target={reorder.target() === tab().path ? '' : undefined}
+                  class="workspace-item relative flex items-center rounded-md"
+                >
                   <TabsTab
                     class="workspace-tab flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-3"
                     value={tab().path}
-                    title={tab().label}
+                    title={
+                      tab().path === state.home.path
+                        ? tab().label
+                        : tab().label + ' · Alt + Shift + ←/→ 移动'
+                    }
+                    aria-keyshortcuts={
+                      tab().path === state.home.path
+                        ? undefined
+                        : 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight'
+                    }
+                    onPointerDown={(event) => reorder.drag(event, event.currentTarget, tab().path)}
                     onKeyDown={(event) => {
+                      reorder.keyboard(event, event.currentTarget, tab().path)
                       if (event.key === 'Delete' && !pinned(tab().path)) {
                         event.preventDefault()
                         void run(tab(), 'close')
@@ -137,7 +161,7 @@ export default function WorkspaceTabs(
                   >
                     <span class="i-lucide-ellipsis size-4" aria-hidden="true" />
                   </DropdownMenuTrigger>
-                  <Show when={pinned(tab().path) && tab().path !== props.home.path}>
+                  <Show when={pinned(tab().path) && tab().path !== state.home.path}>
                     <span
                       class="i-lucide-pin muted mr-2 size-3.5 shrink-0"
                       aria-label="已固定"
@@ -169,7 +193,7 @@ export default function WorkspaceTabs(
                     刷新
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={tab().path === props.home.path}
+                    disabled={tab().path === state.home.path}
                     onSelect={() => state.togglePin(tab().path)}
                   >
                     <span
@@ -214,6 +238,9 @@ export default function WorkspaceTabs(
             )}
           </For>
         </TabsList>
+        <span class="sr-only" aria-live="polite">
+          {reorder.message()}
+        </span>
         <Show when={state.overLimit()}>
           <p role="status" class="muted px-4 py-1 text-xs">
             缓存已满，请保存修改、取消固定或关闭部分标签页。
@@ -235,7 +262,7 @@ export default function WorkspaceTabs(
         </For>
       </Tabs>
       <DiscardDialog />
-      <div class="dashboard-main min-w-0 p-4 lg:p-6" hidden={!!props.current}>
+      <div class="dashboard-main min-w-0 p-4 lg:p-6" hidden={!!active()}>
         <PageContent>{props.children}</PageContent>
       </div>
     </main>

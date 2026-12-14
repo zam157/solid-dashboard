@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@solidjs/testing-library'
 import { createAgent } from '@ui-sdk/solid/agent'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { createTabState } from './tabState'
 import WorkspaceTabs, { type WorkspaceTab } from './WorkspaceTabs'
 
 afterEach(cleanup)
@@ -35,7 +36,14 @@ function setup(cacheLimit = 10, onSave?: (form: FormData) => Promise<void>) {
         ),
       }
     }
-    return <WorkspaceTabs cacheLimit={cacheLimit} home={home} current={current()} />
+    const state = createTabState({
+      cacheLimit,
+      home,
+      get current() {
+        return current()
+      },
+    })
+    return <WorkspaceTabs state={state} />
   }
   render(() => <Router>{() => <Workspace />}</Router>)
   return history
@@ -190,4 +198,32 @@ it('guards Delete but allows a forced session reload', async () => {
   screen.getByRole('button', { name: '取消' }).click()
   await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect(field).toHaveValue('edited')
+})
+
+it('reorders with the keyboard without switching tabs or crossing fixed boundaries', async () => {
+  stubPopover()
+  const history = setup()
+  const first = await screen.findByRole<HTMLInputElement>('textbox', { name: 'ada' })
+  first.value = 'draft'
+  first.dispatchEvent(new Event('input', { bubbles: true }))
+  history.set({ value: '/grace' })
+  const tab = await screen.findByRole('tab', { name: 'grace' })
+  const order = () => screen.getAllByRole('tab').map((item) => item.textContent)
+  const shift = (key: string) =>
+    tab.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        altKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  shift('ArrowLeft')
+  await vi.waitFor(() => expect(order()).toEqual(['概览', 'grace', 'ada']))
+  expect(first).toHaveValue('draft')
+  expect(history.get()).toBe('/grace')
+  await menu('grace', '固定标签页')
+  shift('ArrowRight')
+  await vi.waitFor(() => expect(order()).toEqual(['概览', 'grace', 'ada']))
 })

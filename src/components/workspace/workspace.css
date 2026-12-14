@@ -116,3 +116,45 @@
     block-size: 2rem;
   }
 }
+
+.workspace-item[data-drop-target] {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+  background: var(--accent);
+}
+
+.workspace-tab {
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.workspace-search {
+  color: var(--muted-foreground);
+}
+
+.workspace-search:hover,
+.workspace-result[data-highlighted] {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.form-dialog.workspace-palette {
+  width: min(32.5rem, 100% - 2rem);
+  overflow: hidden;
+  border: 4px solid var(--accent);
+  border-radius: 1.125rem;
+}
+
+.workspace-query:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.workspace-results {
+  max-height: min(20.25rem, 100dvh - 8rem);
+  scrollbar-width: thin;
+}
+
+.workspace-result[data-highlighted] {
+  border-color: var(--input);
+}

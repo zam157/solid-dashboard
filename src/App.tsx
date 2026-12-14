@@ -13,7 +13,10 @@ import { can, pagePermission, type Workspace } from './lib/access'
 import { getWorkspace } from './lib/users'
 import { submit, switchSession, watchSession, WorkspaceContext } from './lib/workspace'
 import Login from './pages/Login'
-import { homeTab, matchWorkspaceTab } from './pages/workspace'
+import WorkspaceSearch from './components/workspace/WorkspaceSearch'
+import { createTabState } from './components/workspace/tabState'
+import { createHistory } from './components/workspace/history'
+import { homeTab, availablePages, memberTab } from './pages/workspace'
 import { paths, Router } from './router'
 import './App.css'
 
@@ -29,51 +32,36 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
     const permission = pagePermission(match()?.route.info?.page)
     return !permission || can(actor(), permission)
   })
-  const current = createMemo(() =>
-    allowed()
-      ? matchWorkspaceTab(
-          match(),
-          (id) =>
-            names().get(id) ??
-            state().users.find((user) => user.id === id)?.name ??
-            (state().initial?.member?.id === id ? state().initial?.member?.name : undefined),
-        )
-      : undefined,
+  const pages = createMemo(() => availablePages(actor()))
+  const memberName = (id: string) =>
+    names().get(id) ??
+    state().users.find((user) => user.id === id)?.name ??
+    (state().initial?.member?.id === id ? state().initial?.member?.name : undefined)
+  const member = (id: string) => memberTab(id, memberName)
+  const current = createMemo(() => {
+    const route = match()
+    if (!route || !allowed()) return
+    const page = route.route.info?.page
+    if (page === 'member' && route.params.id) return member(route.params.id)
+    return pages().find((tab) => tab.page === page)
+  })
+  const items = createMemo<SidebarLink[]>(() =>
+    pages().map((tab) => ({
+      href: tab.path,
+      label: tab.label,
+      icon: () => <span class={['size-4', tab.icon]} />,
+    })),
   )
-  const items = createMemo<SidebarLink[]>(() => [
-    {
-      href: paths(),
-      label: '概览',
-      icon: () => <span class="i-lucide-layout-dashboard size-4" />,
+  const tabs = createTabState({
+    home: homeTab,
+    get current() {
+      return current()
     },
-    ...(can(actor(), 'users.read')
-      ? [
-          {
-            href: paths.users(),
-            label: '成员',
-            icon: () => <span class="i-lucide-users-round size-4" />,
-          },
-        ]
-      : []),
-    ...(can(actor(), 'roles.read')
-      ? [
-          {
-            href: paths.roles(),
-            label: '角色管理',
-            icon: () => <span class="i-lucide-shield-check size-4" />,
-          },
-        ]
-      : []),
-    ...(can(actor(), 'audit.read')
-      ? [
-          {
-            href: paths.audit(),
-            label: '审计日志',
-            icon: () => <span class="i-lucide-scroll-text size-4" />,
-          },
-        ]
-      : []),
-  ])
+  })
+  const recent = createHistory(tabs, actor, pages, (id, name) => {
+    remember(id, name)
+    return member(id)
+  })
   async function logout() {
     await submit('/api/logout', new FormData())
     switchSession()
@@ -119,11 +107,14 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
                 {allowed() ? (current()?.label ?? '未找到页面') : '无权访问'}
               </span>
             </div>
-            <ThemeToggle />
+            <div class="ml-auto flex shrink-0 items-center gap-1">
+              <WorkspaceSearch pages={pages()} recent={recent()} tabs={tabs.tabs()} />
+              <ThemeToggle />
+            </div>
           </>
         }
       >
-        <WorkspaceTabs home={homeTab} current={current()}>
+        <WorkspaceTabs state={tabs}>
           <Show
             when={allowed()}
             fallback={

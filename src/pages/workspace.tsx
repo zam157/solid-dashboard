@@ -1,4 +1,5 @@
-import type { RouteMatch } from '@solidjs/router'
+import { paths } from '../router'
+import { can, pagePermission, type Principal } from '../lib/access'
 import { lazy } from 'solid-js'
 import type { WorkspaceTab } from '../components/workspace/WorkspaceTabs'
 import UsersLayout from './UsersLayout'
@@ -16,46 +17,53 @@ export const homeTab: WorkspaceTab = {
   render: () => <Overview />,
 }
 
-export function matchWorkspaceTab(
-  match: RouteMatch | undefined,
-  memberName: (id: string) => string | undefined,
-): WorkspaceTab | undefined {
-  if (!match) return
-  const path = match.path.replace(/\/+$/, '')
-  switch (match.route.info?.page) {
-    case 'overview':
-      return homeTab
-    case 'audit':
-      return { path, label: '审计日志', icon: 'i-lucide-scroll-text', render: () => <Audit /> }
-    case 'roles':
-      return { path, label: '角色管理', icon: 'i-lucide-shield-check', render: () => <Roles /> }
-    case 'members':
-      return {
-        path,
-        label: '成员',
-        icon: 'i-lucide-users-round',
-        render: () => (
-          <UsersLayout>
-            <Members />
-          </UsersLayout>
-        ),
-      }
-    case 'member': {
-      // Keep the id local to this page even after the router selects a different member.
-      const id = match.params.id
-      if (!id) return
-      return {
-        path,
-        get label() {
-          return memberName(id) ?? '成员详情'
-        },
-        icon: 'i-lucide-user-round',
-        render: () => (
-          <UsersLayout>
-            <MemberDetail id={id} />
-          </UsersLayout>
-        ),
-      }
-    }
+const pages = [
+  { ...homeTab, page: 'overview' },
+  {
+    page: 'members',
+    path: String(paths.users()),
+    label: '成员',
+    icon: 'i-lucide-users-round',
+    render: () => (
+      <UsersLayout>
+        <Members />
+      </UsersLayout>
+    ),
+  },
+  {
+    page: 'roles',
+    path: String(paths.roles()),
+    label: '角色管理',
+    icon: 'i-lucide-shield-check',
+    render: () => <Roles />,
+  },
+  {
+    page: 'audit',
+    path: String(paths.audit()),
+    label: '审计日志',
+    icon: 'i-lucide-scroll-text',
+    render: () => <Audit />,
+  },
+]
+
+export function availablePages(actor: Principal) {
+  return pages.filter(({ page }) => {
+    const permission = pagePermission(page)
+    return !permission || can(actor, permission)
+  })
+}
+
+export function memberTab(id: string, name: (id: string) => string | undefined): WorkspaceTab {
+  return {
+    path: String(paths.users(id)),
+    get label() {
+      return name(id) ?? '成员详情'
+    },
+    icon: 'i-lucide-user-round',
+    render: () => (
+      <UsersLayout>
+        <MemberDetail id={id} />
+      </UsersLayout>
+    ),
   }
 }

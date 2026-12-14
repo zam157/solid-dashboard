@@ -158,6 +158,9 @@ it('enforces custom grants on every request and rejects stale drafts', async () 
   ).json()
   const id = result.users.find((member: { email: string }) => member.email === address).id
   const editor = await login(address)
+  const lookup = 'member-names?id=' + id + '&id=missing'
+  expect((await call(lookup)).status).toBe(401)
+  expect(await (await call(lookup, editor.cookie)).json()).toEqual([{ id, name: 'Editor' }])
   expect((await editor.manage({ action: 'edit', id, name: 'Edited' })).status).toBe(200)
   expect((await editor.manage({ action: 'edit', id, name: 'Edited', role: 'admin' })).status).toBe(
     403,
@@ -165,6 +168,7 @@ it('enforces custom grants on every request and rejects stale drafts', async () 
   expect((await editor.manage({ action: 'role', name: 'Admin' })).status).toBe(403)
   expect((await admin.manage({ action: 'role', id: role, name: 'Viewer' })).status).toBe(200)
   expect((await call('users', editor.cookie)).status).toBe(403)
+  expect((await call(lookup, editor.cookie)).status).toBe(403)
   expect((await editor.manage({ action: 'edit', id, name: 'Stale' })).status).toBe(409)
 })
 

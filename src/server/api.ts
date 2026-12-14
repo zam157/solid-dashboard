@@ -1,7 +1,7 @@
 import { APIError } from 'better-auth/api'
 import { record } from './audit'
 import { RequestError } from './permissions'
-import { usersPage, rolesPage, auditPage, findMember } from './tables'
+import { usersPage, rolesPage, auditPage, memberNames, findMember } from './tables'
 import { identify, passwordOf, update, workspace } from './db'
 import type { Database } from './database'
 
@@ -124,6 +124,8 @@ export async function handleApi(data: Database, request: Request) {
     if (scope && scope !== actor.scope) return json(null, 409)
     if (path === '/api/workspace') return json(await workspace(data, actor))
     if (path === '/api/users') return json(await usersPage(data, actor, query))
+    if (path === '/api/member-names')
+      return json(await memberNames(data, actor, query.getAll('id')))
     if (path === '/api/member') return json(await findMember(data, actor, query.get('id') ?? ''))
     if (path === '/api/roles') return json(await rolesPage(data, actor, query))
     if (path === '/api/audit') return json(await auditPage(data, actor, query))
