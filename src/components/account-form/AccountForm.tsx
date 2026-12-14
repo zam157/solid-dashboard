@@ -155,7 +155,7 @@ export function SubmitForm(
 }
 
 type ManageProps = ParentProps<{
-  action: 'edit' | 'reset' | 'enable' | 'disable' | 'create' | 'role'
+  action: 'edit' | 'reset' | 'enable' | 'disable' | 'create' | 'role' | 'profile' | 'revoke'
   id?: string
   label: string
   onSaved?: () => void

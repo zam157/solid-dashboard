@@ -7,6 +7,8 @@ const actions: Record<string, string> = {
   login: '登录',
   logout: '退出登录',
   password: '修改密码',
+  profile: '修改个人资料',
+  revoke: '撤销登录会话',
   create: '创建成员',
   edit: '编辑成员',
   disable: '停用账号',
@@ -31,7 +33,11 @@ export async function record(
       .from(roles)
       .where(eq(roles.id, targetId ?? ''))
     target = role ? `角色 · ${role.name} (${targetId})` : '角色'
-  } else if (['create', 'edit', 'disable', 'enable', 'reset', 'password'].includes(operation)) {
+  } else if (
+    ['create', 'edit', 'disable', 'enable', 'reset', 'password', 'profile', 'revoke'].includes(
+      operation,
+    )
+  ) {
     const [member] = await db
       .select({ name: user.name })
       .from(user)

@@ -1,4 +1,6 @@
 import { count, eq, sql } from 'drizzle-orm'
+import { isAvatar } from '../lib/profile'
+import { revokeDevice } from './profile'
 import { roles, user } from './schema'
 import { createHash, randomUUID } from 'node:crypto'
 import {
@@ -41,6 +43,8 @@ export async function identify(data: Database, headers: Headers): Promise<Princi
   return {
     id: user.id,
     name: user.name,
+    image: isAvatar(user.image) ? user.image : null,
+    title: user.title ?? '',
     email: user.email,
     role,
     scope,
@@ -126,6 +130,26 @@ async function roleFrom(data: Database, form: FormData) {
 export async function update(data: Database, actor: Principal, headers: Headers, form: FormData) {
   const action = field(form, 'action')
   const { db, auth } = data
+  if (action === 'profile') {
+    if (form.get('id') || form.has('role') || form.has('email'))
+      throw new RequestError('只能修改本人的姓名、简介和头像', 403)
+    const avatar = field(form, 'avatar')
+    if (!isAvatar(avatar)) throw new RequestError('请选择预设头像')
+    await db
+      .update(user)
+      .set({
+        name: field(form, 'name'),
+        title: field(form, 'title', 120, true),
+        image: avatar === 'initials' ? null : avatar,
+        updatedAt: new Date(),
+      })
+      .where(eq(user.id, actor.id))
+    return actor.id
+  }
+  if (action === 'revoke') {
+    await revokeDevice(data, headers, field(form, 'id'))
+    return actor.id
+  }
   if (action === 'role') return saveRole(data, actor, form)
   if (action === 'create') {
     requireAccess(actor, 'users.manage')

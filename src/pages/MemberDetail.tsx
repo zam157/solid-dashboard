@@ -61,7 +61,7 @@ export default function MemberDetail(props: { id: string }) {
           <>
             <section class="panel grid min-w-0 gap-5 p-4 lg:p-5">
               <div class="flex min-w-0 items-center gap-3">
-                <MemberAvatar name={member().name} large />
+                <MemberAvatar image={member().image} name={member().name} large />
                 <div class="min-w-0">
                   <h2 class="break-words text-lg font-semibold">{member().name}</h2>
                   <p class="muted break-words text-sm">{member().email}</p>

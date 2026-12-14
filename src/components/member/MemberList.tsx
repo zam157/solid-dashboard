@@ -14,7 +14,7 @@ export default function MemberList(props: { members: readonly Member[] }) {
         {(member) => (
           <li>
             <a class="member-row" href={paths.users(member().id)} aria-label={member().name}>
-              <MemberAvatar name={member().name} />
+              <MemberAvatar image={member().image} name={member().name} />
               <span class="min-w-0">
                 <span class="block text-sm font-medium">{member().name}</span>
                 <span class="muted mt-0.5 block text-xs">{member().email}</span>

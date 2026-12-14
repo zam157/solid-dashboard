@@ -35,6 +35,7 @@ function userSource(data: Database) {
     .select({
       id: user.id,
       name: user.name,
+      image: user.image,
       email: user.email,
       title: sql<string>`coalesce(${user.title}, '')`.as('title'),
       roleId: user.role,
@@ -47,8 +48,8 @@ function userSource(data: Database) {
     .as('members')
 }
 
-function member({ id, name, email, title, roleId, roleName, disabled }: Member): Member {
-  return { id, name, email, title, roleId, roleName, disabled }
+function member({ id, name, image, email, title, roleId, roleName, disabled }: Member): Member {
+  return { id, name, image, email, title, roleId, roleName, disabled }
 }
 
 export async function findRole({ db }: Database, id: string): Promise<Role | undefined> {

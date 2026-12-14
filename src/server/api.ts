@@ -1,4 +1,5 @@
 import { APIError } from 'better-auth/api'
+import { listDevices } from './profile'
 import { record } from './audit'
 import { RequestError } from './permissions'
 import { usersPage, rolesPage, auditPage, memberNames, findMember } from './tables'
@@ -82,7 +83,9 @@ export async function handleApi(data: Database, request: Request) {
         return json(null, 404)
       const actor = path === '/api/login' ? null : await identify(data, request.headers)
       const operation = path === '/api/manage' ? textField(form, 'action') : path.slice(5)
-      let target = path === '/api/password' ? actor?.id : textField(form, 'id')
+      let target = ['password', 'profile', 'revoke'].includes(operation)
+        ? actor?.id
+        : textField(form, 'id')
       let author: { id: string; name: string } | null = actor
       let success = false
       try {
@@ -100,6 +103,8 @@ export async function handleApi(data: Database, request: Request) {
         if (!actor) return json(null, 401)
         if (form.get('scope') !== actor.scope) throw new RequestError('账号权限已变更，请刷新', 409)
         if (path === '/api/password') {
+          if (form.has('confirmPassword') && form.get('confirmPassword') !== form.get('password'))
+            throw new RequestError('两次输入的新密码不一致')
           const { result } = await authenticate(data, request, 'change-password', form)
           success = true
           return result
@@ -112,7 +117,13 @@ export async function handleApi(data: Database, request: Request) {
       if (request.headers.get('sec-fetch-mode') === 'navigate')
         return new Response(null, {
           status: 303,
-          headers: { location: form.get('action') === 'role' ? '/roles' : '/users' },
+          headers: {
+            location: ['profile', 'revoke'].includes(operation)
+              ? '/profile'
+              : operation === 'role'
+                ? '/roles'
+                : '/users',
+          },
         })
       const current = await identify(data, request.headers)
       return current ? json(await workspace(data, current)) : json(null, 401)
@@ -122,6 +133,7 @@ export async function handleApi(data: Database, request: Request) {
     if (!actor) return json(null, 401)
     const scope = request.headers.get('x-workspace-scope')
     if (scope && scope !== actor.scope) return json(null, 409)
+    if (path === '/api/devices') return json(await listDevices(data, request.headers))
     if (path === '/api/workspace') return json(await workspace(data, actor))
     if (path === '/api/users') return json(await usersPage(data, actor, query))
     if (path === '/api/member-names')

@@ -4,7 +4,11 @@
 }
 
 .workspace-strip {
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.workspace-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .workspace-item {

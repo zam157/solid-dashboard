@@ -35,6 +35,7 @@ export const builtins: Role[] = [
 export interface Member {
   id: string
   name: string
+  image?: string | null
   email: string
   title: string
   roleId: string
@@ -45,7 +46,9 @@ export interface Member {
 export interface Principal {
   id: string
   name: string
+  image?: string | null
   email: string
+  title?: string
   role: Role
   scope: string
   expiresAt: number

@@ -177,7 +177,17 @@ it('requires the current password and rotates the session after a password chang
   const changed = randomUUID()
   const fields = { scope: admin.scope, currentPassword: 'not-the-password', password: changed }
   expect((await call('password', admin.cookie, fields)).ok).toBe(false)
-  const response = await call('password', admin.cookie, { ...fields, currentPassword: password })
+  const mismatch = await call('password', admin.cookie, {
+    ...fields,
+    currentPassword: password,
+    confirmPassword: password,
+  })
+  expect(mismatch.status).toBe(400)
+  const response = await call('password', admin.cookie, {
+    ...fields,
+    currentPassword: password,
+    confirmPassword: changed,
+  })
   expect(response.status).toBe(200)
   expect(response.headers.getSetCookie().length).toBeGreaterThan(0)
   expect((await call('users', admin.cookie)).status).toBe(401)
@@ -215,6 +225,7 @@ it('denies stale forms after switching accounts and scopes read-only responses',
     'disabled',
     'email',
     'id',
+    'image',
     'name',
     'roleId',
     'roleName',
@@ -336,4 +347,65 @@ it('restores an online PostgreSQL backup to a new database with usable accounts 
     { name: 'Operations', permissions: ['users.edit', 'users.read'] },
   ])
   expect((await (await call('audit?q=保存角色', fresh.cookie)).json()).total).toBe(1)
+})
+
+it('allows self-service without member access and keeps identity and privileges server-owned', async () => {
+  const admin = await login()
+  const created = await (await admin.manage({ action: 'role', name: 'Limited' })).json()
+  const role = created.roles.at(-1).id
+  const address = 'limited@example.com'
+  await admin.manage({ action: 'create', name: 'Limited', email: address, password, role })
+  const limited = await login(address)
+  expect((await call('users', limited.cookie)).status).toBe(403)
+  const fields = { action: 'profile', name: 'Updated', title: 'Engineer', avatar: 'cat' }
+  expect((await limited.manage({ ...fields, id: created.actor.id })).status).toBe(403)
+  expect((await limited.manage({ ...fields, role: 'admin' })).status).toBe(403)
+  expect((await limited.manage({ ...fields, email: 'bad@example.com' })).status).toBe(403)
+  expect((await limited.manage({ ...fields, avatar: 'https://example.org/image' })).status).toBe(
+    400,
+  )
+  expect((await limited.manage({ ...fields, scope: 'expired' })).status).toBe(409)
+  expect((await limited.manage(fields)).status).toBe(200)
+  const profile = await (await call('workspace', limited.cookie)).json()
+  expect(profile.actor).toMatchObject({
+    name: 'Updated',
+    image: 'cat',
+    title: 'Engineer',
+    email: address,
+    role: { id: role },
+  })
+  expect(profile.users).toEqual([])
+  expect((await (await call('workspace', admin.cookie)).json()).actor.name).toBe('管理员')
+  expect(
+    (await (await limited.manage({ ...fields, avatar: 'initials' })).json()).actor.image,
+  ).toBeNull()
+})
+
+it('lists only personal devices and revokes a different session without exposing tokens', async () => {
+  expect((await call('devices')).status).toBe(401)
+  const admin = await login()
+  const address = 'viewer@example.com'
+  await admin.manage({ action: 'create', name: 'Viewer', email: address, password, role: 'user' })
+  const first = await login(address)
+  const second = await login(address)
+  const devices = await (await call('devices', first.cookie)).json()
+  expect(devices).toHaveLength(2)
+  expect(devices[0].current).toBe(true)
+  expect(devices[1].current).toBe(false)
+  expect(Object.keys(devices[0]).sort()).toEqual([
+    'createdAt',
+    'current',
+    'device',
+    'expiresAt',
+    'id',
+    'mobile',
+  ])
+  const revoke = { action: 'revoke', id: devices[1].id }
+  expect((await admin.manage(revoke)).status).toBe(404)
+  expect((await first.manage({ ...revoke, id: devices[0].id })).status).toBe(400)
+  expect((await first.manage({ ...revoke, scope: 'expired' })).status).toBe(409)
+  expect((await call('devices', second.cookie)).status).toBe(200)
+  expect((await first.manage(revoke)).status).toBe(200)
+  expect((await call('devices', second.cookie)).status).toBe(401)
+  expect(await (await call('devices', first.cookie)).json()).toHaveLength(1)
 })

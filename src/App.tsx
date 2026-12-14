@@ -46,11 +46,13 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
     return pages().find((tab) => tab.page === page)
   })
   const items = createMemo<SidebarLink[]>(() =>
-    pages().map((tab) => ({
-      href: tab.path,
-      label: tab.label,
-      icon: () => <span class={['size-4', tab.icon]} />,
-    })),
+    pages()
+      .filter((tab) => tab.page !== 'profile')
+      .map((tab) => ({
+        href: tab.path,
+        label: tab.label,
+        icon: () => <span class={['size-4', tab.icon]} />,
+      })),
   )
   const tabs = createTabState({
     home: homeTab,
@@ -70,6 +72,7 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
   async function save(fields: FormData) {
     const next: Workspace = await submit('/api/manage', fields)
     if (next.actor.scope !== actor().scope) return switchSession()
+    remember(next.actor.id, next.actor.name)
     setState(next)
   }
 
@@ -90,11 +93,11 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
           ),
         }}
         account={{
-          href: can(actor(), 'users.read') ? paths.users(actor().id) : paths(),
+          href: paths.profile(),
           label: actor().name,
           detail: actor().email,
           onLogout: logout,
-          icon: () => <MemberAvatar name={actor().name} />,
+          icon: () => <MemberAvatar image={actor().image} name={actor().name} />,
         }}
         toolbar={
           <>

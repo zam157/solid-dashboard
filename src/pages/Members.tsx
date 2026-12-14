@@ -24,7 +24,7 @@ export default function Members() {
               class="inline-flex min-w-32 items-center gap-2 font-medium hover:underline"
               href={paths.users(member.id)}
             >
-              <MemberAvatar name={member.name} />
+              <MemberAvatar image={member.image} name={member.name} />
               {member.name}
             </a>
           ),

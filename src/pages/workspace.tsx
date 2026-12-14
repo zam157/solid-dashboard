@@ -4,6 +4,7 @@ import { lazy } from 'solid-js'
 import type { WorkspaceTab } from '../components/workspace/WorkspaceTabs'
 import UsersLayout from './UsersLayout'
 
+const Profile = lazy(() => import('./Profile'))
 const Overview = lazy(() => import('./Overview'))
 const Audit = lazy(() => import('./Audit'))
 const Roles = lazy(() => import('./Roles'))
@@ -36,6 +37,13 @@ const pages = [
     label: '角色管理',
     icon: 'i-lucide-shield-check',
     render: () => <Roles />,
+  },
+  {
+    page: 'profile',
+    path: String(paths.profile()),
+    label: '个人中心',
+    icon: 'i-lucide-circle-user-round',
+    render: () => <Profile />,
   },
   {
     page: 'audit',

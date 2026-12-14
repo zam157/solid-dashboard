@@ -111,7 +111,7 @@ function AccountMenu(props: { account: SidebarProps['account']; onNavigate?: Nav
             onClick={(event) => props.onNavigate?.(event)}
           >
             <span class="muted i-lucide-circle-user-round size-4" aria-hidden="true" />
-            我的账号
+            个人中心
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

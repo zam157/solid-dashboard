@@ -10,7 +10,6 @@ import MemberAvatar from '../components/member/MemberAvatar'
 import MemberList from '../components/member/MemberList'
 import { getDemoTraffic, trafficCsv, trafficReport } from '../lib/traffic'
 import { can, type Workspace } from '../lib/access'
-import { SubmitForm, TextField, PasswordField } from '../components/account-form/AccountForm'
 import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
@@ -113,7 +112,7 @@ function OverviewContent(props: { snapshot: Workspace }) {
           <StatCard label="团队成员" icon="i-lucide-users-round" value={state().total}>
             <div class="avatar-stack flex" aria-hidden="true">
               <For each={users().slice(0, 3)} keyed={(user) => user.id}>
-                {(user) => <MemberAvatar name={user().name} />}
+                {(user) => <MemberAvatar image={user().image} name={user().name} />}
               </For>
             </div>
             <a class="inline-flex items-center gap-0.5 hover:text-foreground" href={paths.users()}>
@@ -163,7 +162,7 @@ function OverviewContent(props: { snapshot: Workspace }) {
         >
           <div class="session-body grid gap-4">
             <div class="flex items-center gap-3">
-              <MemberAvatar name={actor().name} />
+              <MemberAvatar image={actor().image} name={actor().name} />
               <div class="min-w-0">
                 <p class="truncate text-sm font-medium">{actor().name}</p>
                 <p class="muted truncate text-xs">{actor().email}</p>
@@ -173,23 +172,12 @@ function OverviewContent(props: { snapshot: Workspace }) {
               <span class="muted shrink-0">角色</span>
               <span class="truncate">{actor().role.name}</span>
             </div>
-            <details class="text-sm">
-              <summary class="font-medium">修改我的密码</summary>
-              <div class="mt-3">
-                <SubmitForm path="/api/password" label="修改密码">
-                  <input type="hidden" name="scope" value={actor().scope} />
-                  <TextField
-                    label="当前密码"
-                    type="password"
-                    name="currentPassword"
-                    max={128}
-                    autocomplete="current-password"
-                  />
-                  <PasswordField />
-                  <p class="muted text-xs">保存后会退出其他设备，并重新加载工作区。</p>
-                </SubmitForm>
-              </div>
-            </details>
+            <a
+              class="action-link inline-flex w-fit items-center gap-1 text-sm"
+              href={paths.profile()}
+            >
+              个人中心 <span class="i-lucide-arrow-right size-3.5" aria-hidden="true" />
+            </a>
           </div>
         </DashboardPanel>
       </div>

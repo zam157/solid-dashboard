@@ -469,3 +469,24 @@ input.field-control[type='search'] {
 .form-dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
+
+.member-avatar[data-avatar='cat'] {
+  --avatar-color: #b45309;
+}
+.member-avatar[data-avatar='rabbit'] {
+  --avatar-color: #be4770;
+}
+.member-avatar[data-avatar='bird'] {
+  --avatar-color: #4f46b5;
+}
+.member-avatar[data-avatar='fish'] {
+  --avatar-color: #036995;
+}
+.member-avatar[data-avatar='sprout'] {
+  --avatar-color: #047857;
+}
+
+.member-avatar[data-avatar]:not([data-avatar='initials']) {
+  background: var(--avatar-color);
+  color: white;
+}

@@ -1,16 +1,41 @@
 import { Avatar, AvatarFallback } from '@ui-sdk/solid/avatar'
+import { Show } from 'solid-js'
+import { isAvatar, type AvatarKey } from '../../lib/profile'
 
-export default function MemberAvatar(props: { name: string; large?: boolean }) {
+const icons: Record<AvatarKey, string> = {
+  initials: '',
+  cat: 'i-lucide-cat',
+  rabbit: 'i-lucide-rabbit',
+  bird: 'i-lucide-bird',
+  fish: 'i-lucide-fish',
+  sprout: 'i-lucide-sprout',
+}
+
+export default function MemberAvatar(props: {
+  name: string
+  image?: string | null
+  large?: boolean
+}) {
+  const preset = () => (isAvatar(props.image) ? props.image : 'initials')
+  const initials = () =>
+    props.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => Array.from(word)[0] ?? '')
+      .join('')
+      .toUpperCase()
   return (
-    <Avatar class="member-avatar" data-large={props.large ? '' : undefined} aria-hidden="true">
-      <AvatarFallback>
-        {props.name
-          .trim()
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((word) => Array.from(word)[0] ?? '')
-          .join('')
-          .toUpperCase()}
+    <Avatar
+      class="member-avatar"
+      data-avatar={preset()}
+      data-large={props.large ? '' : undefined}
+      aria-hidden="true"
+    >
+      <AvatarFallback class="grid place-items-center">
+        <Show when={icons[preset()]} fallback={initials()}>
+          <span class={[icons[preset()], 'text-[1.5em]']} />
+        </Show>
       </AvatarFallback>
     </Avatar>
   )
