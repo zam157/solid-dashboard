@@ -1,42 +1,60 @@
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { backup, DatabaseSync } from 'node:sqlite'
+import { spawnSync } from 'node:child_process'
+import { closeSync, openSync, unlinkSync } from 'node:fs'
+import { sql } from 'drizzle-orm'
+import { connect } from './connection.ts'
 
-export async function snapshot(source: string, destination: string, mode: 'backup' | 'restore') {
-  const target = resolve(destination)
-  if (['', '-wal', '-shm', '-journal'].some((suffix) => existsSync(target + suffix)))
-    throw new Error('目标文件或日志已存在，请指定新的数据库路径')
-  const parent = dirname(target)
-  mkdirSync(parent, { recursive: true, mode: 0o700 })
-  const directory = mkdtempSync(join(parent, '.snapshot-'))
-  const temp = join(directory, 'copy.sqlite')
+export async function snapshot(
+  connectionString: string,
+  filename: string,
+  mode: 'backup' | 'restore',
+) {
+  const url = new URL(connectionString)
+  const env = { ...process.env, PGPASSWORD: decodeURIComponent(url.password) }
+  url.password = ''
+  if (url.searchParams.has('password')) throw new Error('请将密码放在连接串的用户信息中')
+  const db = connect(connectionString)
   try {
-    const db = new DatabaseSync(source, { readOnly: true })
-    try {
-      await backup(db, temp)
-    } finally {
-      db.close()
-    }
-    const copy = new DatabaseSync(temp)
-    try {
-      if (
-        copy.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
-        copy.prepare('PRAGMA foreign_key_check').get()
+    if (mode === 'restore') {
+      const rows = await db
+        .select({ value: sql`1` })
+        .from(sql`pg_tables`)
+        .where(sql`schemaname in ('public', 'drizzle')`)
+        .limit(1)
+      if (rows.length) throw new Error('目标数据库已存在表，请指定空库')
+      const result = spawnSync(
+        'pg_restore',
+        [
+          '--single-transaction',
+          '--no-owner',
+          '--no-privileges',
+          '--dbname',
+          url.href,
+          '--',
+          filename,
+        ],
+        { env, stdio: 'inherit' },
       )
-        throw new Error('数据库完整性检查失败')
-      for (const table of ['user', 'account', 'session', 'dashboard_role']) {
-        if (!copy.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table))
-          throw new Error('缺少应用数据表')
+      if (result.status !== 0) throw result.error ?? new Error('恢复失败')
+    } else {
+      await db.execute(
+        sql`select 1 from "user", account, session, dashboard_role, dashboard_audit limit 0`,
+      )
+      const fd = openSync(filename, 'wx', 0o600)
+      try {
+        const result = spawnSync(
+          'pg_dump',
+          ['--format=custom', '--exclude-table-data=public.session', '--dbname', url.href],
+          { env, stdio: ['ignore', fd, 'inherit'] },
+        )
+        if (result.status !== 0) throw result.error ?? new Error('备份失败')
+      } catch (error) {
+        unlinkSync(filename)
+        throw error
+      } finally {
+        closeSync(fd)
       }
-      if (mode === 'restore') copy.exec('DELETE FROM session')
-      copy.exec('PRAGMA journal_mode=DELETE')
-    } finally {
-      copy.close()
     }
-    chmodSync(temp, 0o600)
-    // Publish only a completed snapshot, without replacing an existing file.
-    linkSync(temp, target)
   } finally {
-    rmSync(directory, { recursive: true, force: true })
+    await db.$client.end()
   }
 }

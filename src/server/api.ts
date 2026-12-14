@@ -101,7 +101,7 @@ export async function handleApi(data: Database, request: Request) {
         target = (await update(data, actor, request.headers, form)) ?? target
         success = true
       } finally {
-        if (author || path === '/api/login') record(data, author, operation, target, success)
+        if (author || path === '/api/login') await record(data, author, operation, target, success)
       }
       if (request.headers.get('sec-fetch-mode') === 'navigate')
         return new Response(null, {
@@ -109,17 +109,17 @@ export async function handleApi(data: Database, request: Request) {
           headers: { location: form.get('action') === 'role' ? '/roles' : '/users' },
         })
       const current = await identify(data, request.headers)
-      return current ? json(workspace(data, current)) : json(null, 401)
+      return current ? json(await workspace(data, current)) : json(null, 401)
     }
     const actor = await identify(data, request.headers)
     if (path === '/api/session') return json(actor?.scope ?? null)
     if (!actor) return json(null, 401)
     const scope = request.headers.get('x-workspace-scope')
     if (scope && scope !== actor.scope) return json(null, 409)
-    if (path === '/api/users') return json(usersPage(data, actor, query))
-    if (path === '/api/member') return json(findMember(data, actor, query.get('id') ?? ''))
-    if (path === '/api/roles') return json(rolesPage(data, actor, query))
-    if (path === '/api/audit') return json(auditPage(data, actor, query))
+    if (path === '/api/users') return json(await usersPage(data, actor, query))
+    if (path === '/api/member') return json(await findMember(data, actor, query.get('id') ?? ''))
+    if (path === '/api/roles') return json(await rolesPage(data, actor, query))
+    if (path === '/api/audit') return json(await auditPage(data, actor, query))
     return json(null, 404)
   } catch (error) {
     if (error instanceof RequestError) return json({ error: error.message }, error.status)

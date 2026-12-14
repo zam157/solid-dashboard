@@ -1,80 +1,92 @@
-import type { SQLOutputValue } from 'node:sqlite'
+import { and, asc, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
+import { audit, roles, user } from './schema'
 import { builtins, type Principal, type Member, type Role, type Permission } from '../lib/access'
 import { defaults, type AuditEvent, type Page, type TableName } from '../lib/tables'
 import { RequestError, requireAccess } from './permissions'
 import type { Database } from './database'
 
-type Row = Record<string, SQLOutputValue>
-
-const roleSource = `(
-  SELECT json_extract(value,'$.id') id, json_extract(value,'$.name') name,
-    json_extract(value,'$.permissions') permissions, 1 builtin FROM json_each(?)
-  UNION ALL SELECT id, name, permissions, 0 FROM dashboard_role
-)`
-const roleParams = [JSON.stringify(builtins)]
-const userSource = `(
-  SELECT u.id, u.name, u.email, u.title, u.role, u.createdAt,
-    coalesce(u.banned,0) disabled, r.name roleName
-  FROM user u LEFT JOIN ${roleSource} r ON u.role = r.id
-)`
-
-function member(row: Row): Member {
-  return {
-    id: String(row.id),
-    name: String(row.name),
-    email: String(row.email),
-    title: String(row.title ?? ''),
-    roleId: String(row.role),
-    roleName: String(row.roleName ?? '未分配'),
-    disabled: Boolean(row.disabled),
-  }
-}
-
-function role(row: Row): Role {
-  return {
-    id: String(row.id),
-    name: String(row.name),
-    builtin: Boolean(row.builtin),
-    permissions: JSON.parse(String(row.permissions)),
-  }
-}
-
-export function findRole({ db }: Database, id: string) {
-  const row = db.prepare(`SELECT * FROM ${roleSource} WHERE id=?`).get(...roleParams, id)
-  return row && role(row)
-}
-
-export function previewMembers({ db }: Database, actor: Principal) {
-  requireAccess(actor, 'users.read')
+function roleSource({ db }: Database) {
   return db
-    .prepare(`SELECT * FROM ${userSource} ORDER BY createdAt,id LIMIT 5`)
-    .all(...roleParams)
-    .map(member)
+    .select({
+      id: roles.id,
+      name: roles.name,
+      permissions: sql<Role['permissions']>`${roles.permissions}`.as('permissions'),
+      builtin: sql<boolean>`false`.as('builtin'),
+    })
+    .from(roles)
+    .unionAll(
+      db
+        .select({
+          id: sql<string>`b.id`.as('id'),
+          name: sql<string>`b.name`.as('name'),
+          permissions: sql<Role['permissions']>`b.permissions`.as('permissions'),
+          builtin: sql<boolean>`true`.as('builtin'),
+        })
+        .from(
+          sql`jsonb_to_recordset(${JSON.stringify(builtins)}::jsonb) as b(id text, name text, permissions jsonb)`,
+        ),
+    )
+    .as('role_list')
 }
 
-export function findMember({ db }: Database, actor: Principal, id: string) {
+function userSource(data: Database) {
+  const role = roleSource(data)
+  return data.db
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      title: sql<string>`coalesce(${user.title}, '')`.as('title'),
+      roleId: user.role,
+      roleName: sql<string>`coalesce(${role.name}, '未分配')`.as('role_name'),
+      disabled: user.banned,
+      created: user.createdAt,
+    })
+    .from(user)
+    .leftJoin(role, eq(user.role, role.id))
+    .as('members')
+}
+
+function member({ id, name, email, title, roleId, roleName, disabled }: Member): Member {
+  return { id, name, email, title, roleId, roleName, disabled }
+}
+
+export async function findRole({ db }: Database, id: string): Promise<Role | undefined> {
+  const builtin = builtins.find((role) => role.id === id)
+  if (builtin) return builtin
+  const [row] = await db.select().from(roles).where(eq(roles.id, id))
+  return row && { ...row, builtin: false }
+}
+
+export async function previewMembers(data: Database, actor: Principal) {
   requireAccess(actor, 'users.read')
-  const row = db.prepare(`SELECT * FROM ${userSource} WHERE id=?`).get(...roleParams, id)
+  const u = userSource(data)
+  return (await data.db.select().from(u).orderBy(u.created, u.id).limit(5)).map(member)
+}
+
+export async function findMember(data: Database, actor: Principal, id: string) {
+  requireAccess(actor, 'users.read')
+  const u = userSource(data)
+  const [row] = await data.db.select().from(u).where(eq(u.id, id))
   return row ? member(row) : null
 }
 
 interface Listing<T> {
   name: TableName
   permission: Permission
-  source: string
-  params: string[]
-  search: string[]
-  sorts: Record<string, string>
-  filters: Record<string, string>
-  map: (row: Row) => T
+  id: SQLWrapper
+  search: SQLWrapper[]
+  sorts: Record<string, SQLWrapper>
+  filters: Record<string, SQL | undefined>
+  count: (where: SQL | undefined) => PromiseLike<number>
+  fetch: (where: SQL | undefined, order: SQL[], size: number, offset: number) => PromiseLike<T[]>
 }
 
-function page<T>(
-  { db }: Database,
+async function page<T>(
   actor: Principal,
   table: Listing<T>,
   query: URLSearchParams,
-): Page<T> {
+): Promise<Page<T>> {
   requireAccess(actor, table.permission)
   const initial = defaults[table.name]
   const sort = query.get('sort') ?? initial.sort
@@ -94,88 +106,105 @@ function page<T>(
   )
     throw new RequestError('无效的分页、筛选或排序参数')
 
-  const conditions = [table.filters[filter]]
-  const params = [...table.params]
-  if (term) {
-    conditions.push(
-      '(' + table.search.map((column) => `instr(lower(${column}),lower(?)) > 0`).join(' OR ') + ')',
-    )
-    params.push(...table.search.map(() => term))
-  }
-  const from = `FROM ${table.source} WHERE ${conditions.join(' AND ')}`
-  const total = Number(db.prepare(`SELECT count(*) n ${from}`).get(...params)?.n)
+  const where = and(
+    table.filters[filter],
+    term
+      ? or(...table.search.map((column) => sql`strpos(lower(${column}), lower(${term})) > 0`))
+      : undefined,
+  )
+  const total = await table.count(where)
   const current = Math.min(requested, Math.max(1, Math.ceil(total / size)))
-  const order = `${table.sorts[sort]} ${direction}, id ${direction}`
-  const rows = db
-    .prepare(`SELECT * ${from} ORDER BY ${order} LIMIT ? OFFSET ?`)
-    .all(...params, size, (current - 1) * size)
-    .map(table.map)
+  const order = direction === 'asc' ? asc : desc
+  const rows = await table.fetch(
+    where,
+    [order(table.sorts[sort]), order(table.id)],
+    size,
+    (current - 1) * size,
+  )
   return { rows, total, page: current, size }
 }
 
 export function usersPage(data: Database, actor: Principal, query = new URLSearchParams()) {
-  return page(
-    data,
+  const u = userSource(data)
+  return page<Member>(
     actor,
     {
       name: 'users',
       permission: 'users.read',
-      source: userSource,
-      params: roleParams,
-      search: ['name', 'title', 'email', 'roleName'],
+      id: u.id,
+      search: [u.name, u.title, u.email, u.roleName],
       sorts: {
-        created: 'createdAt',
-        name: 'name COLLATE NOCASE',
-        role: 'roleName',
-        status: 'disabled',
-        email: 'email',
+        created: u.created,
+        name: sql`lower(${u.name})`,
+        role: u.roleName,
+        status: u.disabled,
+        email: u.email,
       },
-      filters: { all: '1', active: 'disabled=0', disabled: 'disabled=1' },
-      map: member,
+      filters: { all: undefined, active: eq(u.disabled, false), disabled: eq(u.disabled, true) },
+      count: (where) => data.db.$count(u, where),
+      fetch: async (where, order, size, offset) =>
+        (
+          await data.db
+            .select()
+            .from(u)
+            .where(where)
+            .orderBy(...order)
+            .limit(size)
+            .offset(offset)
+        ).map(member),
     },
     query,
   )
 }
 
 export function rolesPage(data: Database, actor: Principal, query = new URLSearchParams()) {
-  return page(
-    data,
+  const r = roleSource(data)
+  return page<Role>(
     actor,
     {
       name: 'roles',
       permission: 'roles.read',
-      source: roleSource,
-      params: roleParams,
-      search: ['name'],
-      sorts: { name: 'name COLLATE NOCASE', builtin: 'builtin' },
-      filters: { all: '1', builtin: 'builtin=1', custom: 'builtin=0' },
-      map: role,
+      id: r.id,
+      search: [r.name],
+      sorts: { name: sql`lower(${r.name})`, builtin: r.builtin },
+      filters: { all: undefined, builtin: eq(r.builtin, true), custom: eq(r.builtin, false) },
+      count: (where) => data.db.$count(r, where),
+      fetch: (where, order, size, offset) =>
+        data.db
+          .select()
+          .from(r)
+          .where(where)
+          .orderBy(...order)
+          .limit(size)
+          .offset(offset),
     },
     query,
   )
 }
 
-export function auditPage(data: Database, actor: Principal, query = new URLSearchParams()) {
+export function auditPage({ db }: Database, actor: Principal, query = new URLSearchParams()) {
   return page<AuditEvent>(
-    data,
     actor,
     {
       name: 'audit',
       permission: 'audit.read',
-      source: 'dashboard_audit',
-      params: [],
-      search: ['actor', 'actor_id', 'action', 'target'],
-      sorts: { time: 'time', actor: 'actor', success: 'success', action: 'action' },
-      filters: { all: '1', success: 'success=1', failure: 'success=0' },
-      map: (row) => ({
-        id: Number(row.id),
-        time: Number(row.time),
-        actor: String(row.actor),
-        actorId: row.actor_id ? String(row.actor_id) : null,
-        action: String(row.action),
-        target: String(row.target),
-        success: Boolean(row.success),
-      }),
+      id: audit.id,
+      search: [audit.actor, audit.actorId, audit.action, audit.target],
+      sorts: { time: audit.time, actor: audit.actor, success: audit.success, action: audit.action },
+      filters: {
+        all: undefined,
+        success: eq(audit.success, true),
+        failure: eq(audit.success, false),
+      },
+      count: (where) => db.$count(audit, where),
+      fetch: (where, order, size, offset) =>
+        db
+          .select()
+          .from(audit)
+          .where(where)
+          .orderBy(...order)
+          .limit(size)
+          .offset(offset),
     },
     query,
   )

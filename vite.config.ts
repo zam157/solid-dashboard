@@ -44,7 +44,17 @@ export default defineConfig({
   server: {
     port: 3000,
     strictPort: true,
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.data/**', '**/*.sqlite*'] },
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem}',
+        '**/.git/**',
+        '**/.data/**',
+        '**/*.sqlite*',
+        '**/*.dump',
+      ],
+    },
   },
   test: {
     globals: false,

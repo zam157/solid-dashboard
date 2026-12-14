@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { Pool } from 'pg'
+import { user, session, audit } from './schema'
+import { afterAll, afterEach, beforeEach, expect, it } from 'vitest'
 import { snapshot } from './snapshot'
 import { handleApi } from './api'
 import { initializeAdmin, openDatabase, type Database } from './database'
@@ -13,16 +16,31 @@ const password = randomUUID()
 const email = 'admin@example.com'
 let data: Database
 let directory: string
-let path: string
+let databaseUrl: string
 
+const testUrl = process.env.TEST_DATABASE_URL
+if (!testUrl) throw new Error('请配置独立的 TEST_DATABASE_URL')
+const cluster = new Pool({ connectionString: testUrl })
+const databases: string[] = []
+async function temporaryDatabase() {
+  const name = 'test_' + randomUUID().replaceAll('-', '')
+  const url = new URL(testUrl!)
+  url.pathname = '/' + name
+  await cluster.query('CREATE DATABASE ' + name)
+  databases.push(name)
+  return url.href
+}
+afterAll(() => cluster.end())
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'dashboard-'))
-  path = join(directory, 'test.sqlite')
-  data = await openDatabase(secret, origin, path)
+  databaseUrl = await temporaryDatabase()
+  data = openDatabase(secret, origin, databaseUrl)
+  await migrate(data.db, { migrationsFolder: 'drizzle' })
   await initializeAdmin(data, email, password)
 })
-afterEach(() => {
-  data.db.close()
+afterEach(async () => {
+  await data?.close()
+  for (const name of databases.splice(0)) await cluster.query('DROP DATABASE ' + name)
   rmSync(directory, { recursive: true, force: true })
 })
 
@@ -54,8 +72,8 @@ async function login(address = email, pass = password) {
 
 it('keeps an administrator and session through restart, rejects repeat initialization and logout replay', async () => {
   const admin = await login()
-  data.db.close()
-  data = await openDatabase(secret, origin, path)
+  await data.close()
+  data = openDatabase(secret, origin, databaseUrl)
   await expect(initializeAdmin(data, email, password)).rejects.toThrow('已有账号')
   expect(await (await call('session', admin.cookie)).json()).toBe(admin.scope)
   expect((await call('logout', admin.cookie, {})).status).toBe(200)
@@ -68,7 +86,7 @@ it('denies anonymous, tampered, expired and cross-origin requests', async () => 
   expect((await call('login', '', { email, password }, 'https://example.net')).status).toBe(403)
   const admin = await login()
   expect((await call('users', admin.cookie + 'x')).status).toBe(401)
-  data.db.exec('UPDATE session SET expiresAt=0')
+  await data.db.update(session).set({ expiresAt: new Date(0) })
   expect((await call('users', admin.cookie)).status).toBe(401)
 })
 
@@ -208,19 +226,19 @@ it('protects built-in roles and cannot grant administrative actions to a custom 
     permissions: 'users.manage',
   })
   expect(result.ok).toBe(true)
+  expect((await admin.manage({ action: 'role', name: 'lImItEd' })).status).toBe(400)
   const listing = await (await call('roles?filter=custom', admin.cookie)).json()
   expect(listing.rows[0].permissions).toEqual([])
 })
 
 it('paginates stable filtered results without exposing all profiles in the workspace', async () => {
   const admin = await login()
-  const insert = data.db
-    .prepare(`INSERT INTO user (id,name,email,emailVerified,createdAt,updatedAt,role,banned)
-    VALUES (?,?,?,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'user',?)`)
-  for (let i = 0; i < 13; i++) {
-    const name = 'Member' + String(i).padStart(2, '0')
-    insert.run(randomUUID(), name, name + '@example.com', Number(i === 12))
-  }
+  await data.db.insert(user).values(
+    Array.from({ length: 13 }, (_, i) => {
+      const name = 'Member' + String(i).padStart(2, '0')
+      return { id: randomUUID(), name, email: name + '@example.com', banned: i === 12 }
+    }),
+  )
   const result = await (await admin.manage({ action: 'role', name: 'Support' })).json()
   expect(result.users).toHaveLength(5)
   expect(result.total).toBe(14)
@@ -273,7 +291,7 @@ it('restricts audit history and excludes passwords, session data and failed form
     { actor: 'Reader', action: '重置密码', success: false },
     { actor: '未登录', action: '登录', success: false },
   ])
-  const raw = JSON.stringify(data.db.prepare('SELECT * FROM dashboard_audit').all())
+  const raw = JSON.stringify(await data.db.select().from(audit))
   for (const value of [
     password,
     address,
@@ -285,18 +303,18 @@ it('restricts audit history and excludes passwords, session data and failed form
     expect(raw).not.toContain(value)
 })
 
-it('restores an online SQLite backup to a new database with usable accounts and revoked sessions', async () => {
+it('restores an online PostgreSQL backup to a new database with usable accounts and revoked sessions', async () => {
   const admin = await login()
   await admin.manage({ action: 'role', name: 'Operations', permissions: 'users.edit' })
-  const backup = join(directory, 'backup.sqlite')
-  const restored = join(directory, 'restored.sqlite')
-  await snapshot(path, backup, 'backup')
-  await expect(snapshot(backup, path, 'restore')).rejects.toThrow('已存在')
+  const backup = join(directory, 'backup.dump')
+  const restored = await temporaryDatabase()
+  await snapshot(databaseUrl, backup, 'backup')
+  await expect(snapshot(databaseUrl, backup, 'restore')).rejects.toThrow('已存在')
   await admin.manage({ action: 'role', name: 'After snapshot' })
-  await snapshot(backup, restored, 'restore')
+  await snapshot(restored, backup, 'restore')
   expect(await (await call('session', admin.cookie)).json()).toBe(admin.scope)
-  data.db.close()
-  data = await openDatabase(secret, origin, restored)
+  await data.close()
+  data = openDatabase(secret, origin, restored)
   expect(await (await call('session', admin.cookie)).json()).toBeNull()
   const fresh = await login()
   const roles = await (await call('roles?filter=custom', fresh.cookie)).json()

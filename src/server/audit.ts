@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm'
+import { roles, user, audit } from './schema'
 import type { Principal } from '../lib/access'
 import type { Database } from './database'
 
@@ -13,7 +15,7 @@ const actions: Record<string, string> = {
   role: '保存角色',
 }
 
-export function record(
+export async function record(
   data: Database,
   actor: Pick<Principal, 'id' | 'name'> | null,
   operation: string,
@@ -24,13 +26,24 @@ export function record(
   const action = Object.hasOwn(actions, operation) ? actions[operation] : '未知操作'
   let target = '工作区'
   if (operation === 'role') {
-    const role = db.prepare('SELECT name FROM dashboard_role WHERE id=?').get(targetId ?? '')
+    const [role] = await db
+      .select({ name: roles.name })
+      .from(roles)
+      .where(eq(roles.id, targetId ?? ''))
     target = role ? `角色 · ${role.name} (${targetId})` : '角色'
   } else if (['create', 'edit', 'disable', 'enable', 'reset', 'password'].includes(operation)) {
-    const member = db.prepare('SELECT name FROM user WHERE id=?').get(targetId ?? '')
+    const [member] = await db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.id, targetId ?? ''))
     target = member ? `成员 · ${member.name} (${targetId})` : '成员账号'
   }
-  db.prepare(
-    'INSERT INTO dashboard_audit (time,actor,actor_id,action,target,success) VALUES (?,?,?,?,?,?)',
-  ).run(Date.now(), actor?.name ?? '未登录', actor?.id ?? null, action, target, Number(success))
+  await db.insert(audit).values({
+    time: Date.now(),
+    actor: actor?.name ?? '未登录',
+    actorId: actor?.id ?? null,
+    action,
+    target,
+    success,
+  })
 }

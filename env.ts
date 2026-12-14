@@ -13,7 +13,7 @@ import * as v from 'valibot'
 export default {
   server: {
     BETTER_AUTH_URL: v.optional(v.pipe(v.string(), v.url()), 'http://localhost:3000'),
-    DATABASE_PATH: v.optional(v.pipe(v.string(), v.minLength(1)), '.data/dashboard.sqlite'),
+    DATABASE_URL: v.pipe(v.string(), v.url(), v.regex(/^postgres(ql)?:/)),
     SESSION_SECRET: v.pipe(v.string(), v.minLength(32)),
   },
   client: {

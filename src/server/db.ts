@@ -1,3 +1,5 @@
+import { count, eq, sql } from 'drizzle-orm'
+import { roles, user } from './schema'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   builtins,
@@ -31,7 +33,7 @@ export async function identify(data: Database, headers: Headers): Promise<Princi
   const result = await data.auth.api.getSession({ headers })
   if (!result || result.user.banned) return null
   const { user, session } = result
-  const role = findRole(data, user.role ?? '')
+  const role = await findRole(data, user.role ?? '')
   if (!role) return null
   const scope = createHash('sha256')
     .update(JSON.stringify([session.id, user.id, role]))
@@ -46,64 +48,77 @@ export async function identify(data: Database, headers: Headers): Promise<Princi
   }
 }
 
-export function workspace(data: Database, actor: Principal, path?: string): Workspace {
+export async function workspace(
+  data: Database,
+  actor: Principal,
+  path?: string,
+): Promise<Workspace> {
   const { db } = data
   const visible = can(actor, 'users.read')
-  const stats = visible
-    ? db.prepare("SELECT count(*) total, count(nullif(trim(title),'')) completed FROM user").get()
-    : null
-  const initialUsers = visible && path === '/users' ? usersPage(data, actor) : undefined
+  const [stats, initialUsers, preview, customRoles] = await Promise.all([
+    visible
+      ? db
+          .select({ total: count(), completed: count(sql`nullif(trim(${user.title}),'')`) })
+          .from(user)
+      : [],
+    visible && path === '/users' ? usersPage(data, actor) : undefined,
+    visible && path !== '/users' ? previewMembers(data, actor) : [],
+    can(actor, 'users.manage')
+      ? db.select({ id: roles.id, name: roles.name }).from(roles).orderBy(roles.name)
+      : [],
+  ])
   const result: Workspace = {
     actor,
-    users: initialUsers?.rows.slice(0, 5) ?? (visible ? previewMembers(data, actor) : []),
-    total: Number(stats?.total ?? 0),
-    completed: Number(stats?.completed ?? 0),
+    users: initialUsers?.rows.slice(0, 5) ?? preview,
+    total: stats[0]?.total ?? 0,
+    completed: stats[0]?.completed ?? 0,
     roles: can(actor, 'users.manage')
-      ? [
-          ...builtins.map(({ id, name }) => ({ id, name })),
-          ...db
-            .prepare('SELECT id,name FROM dashboard_role ORDER BY name')
-            .all()
-            .map((row) => ({ id: String(row.id), name: String(row.name) })),
-        ]
+      ? [...builtins.map(({ id, name }) => ({ id, name })), ...customRoles]
       : [],
   }
   if (initialUsers) result.initial = { users: initialUsers }
   if (visible && path?.startsWith('/users/'))
-    result.initial = { member: findMember(data, actor, path.slice(7)) }
+    result.initial = { member: await findMember(data, actor, path.slice(7)) }
   if (path === '/roles' && can(actor, 'roles.read'))
-    result.initial = { roles: rolesPage(data, actor) }
+    result.initial = { roles: await rolesPage(data, actor) }
   if (path === '/audit' && can(actor, 'audit.read'))
-    result.initial = { audit: auditPage(data, actor) }
+    result.initial = { audit: await auditPage(data, actor) }
   return result
 }
 
-function saveRole(data: Database, actor: Principal, form: FormData) {
+async function saveRole(data: Database, actor: Principal, form: FormData) {
   requireAccess(actor, 'roles.manage')
   const id = field(form, 'id', 80, true)
-  const existing = id && findRole(data, id)
+  const existing = id && (await findRole(data, id))
   if (id && (!existing || existing.builtin)) throw new RequestError('无法修改内置或不存在的角色')
   const name = field(form, 'name', 32)
-  if (
-    builtins.some((role) => role.name === name) ||
-    data.db.prepare('SELECT 1 FROM dashboard_role WHERE id<>? AND name=?').get(id, name)
-  )
-    throw new RequestError('角色名称已存在')
+  if (builtins.some((role) => role.name === name)) throw new RequestError('角色名称已存在')
   const permissions = (Object.keys(grants) as Grant[]).filter((key) =>
     form.getAll('permissions').includes(key),
   )
   if (permissions.includes('users.edit') && !permissions.includes('users.read'))
     permissions.push('users.read')
   const roleId = id || randomUUID()
-  data.db
-    .prepare(`INSERT INTO dashboard_role (id,name,permissions) VALUES (?,?,?)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name, permissions=excluded.permissions`)
-    .run(roleId, name, JSON.stringify(permissions))
+  try {
+    await data.db
+      .insert(roles)
+      .values({ id: roleId, name, permissions })
+      .onConflictDoUpdate({ target: roles.id, set: { name, permissions } })
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.cause instanceof Error &&
+      'code' in error.cause &&
+      error.cause.code === '23505'
+    )
+      throw new RequestError('角色名称已存在')
+    throw error
+  }
   return roleId
 }
 
-function roleFrom(data: Database, form: FormData) {
-  const role = findRole(data, field(form, 'role'))
+async function roleFrom(data: Database, form: FormData) {
+  const role = await findRole(data, field(form, 'role'))
   if (!role) throw new RequestError('请选择有效角色')
   return role.id
 }
@@ -117,28 +132,31 @@ export async function update(data: Database, actor: Principal, headers: Headers,
     const email = field(form, 'email', 254).toLowerCase()
     const name = field(form, 'name')
     const password = passwordOf(form)
-    const role = roleFrom(data, form)
+    const role = await roleFrom(data, form)
     const result = await auth.api.createUser({
       body: { email, name, password, data: { role, title: field(form, 'title', 120, true) } },
     })
     return result.user.id
   }
   const userId = field(form, 'id')
-  const target = findMember(data, actor, userId)
+  const target = await findMember(data, actor, userId)
   if (!target) throw new RequestError('成员不存在', 404)
   if (action === 'edit') {
     if (!canEdit(actor, target)) throw new RequestError('没有修改该成员的权限', 403)
-    const role = form.has('role') ? roleFrom(data, form) : target.roleId
+    const role = form.has('role') ? await roleFrom(data, form) : target.roleId
     if (role !== target.roleId) {
       requireAccess(actor, 'users.manage')
       if (actor.id === userId) throw new RequestError('不能修改自己的角色')
     }
-    db.prepare('UPDATE user SET name=?,title=?,role=?,updatedAt=CURRENT_TIMESTAMP WHERE id=?').run(
-      field(form, 'name'),
-      field(form, 'title', 120, true),
-      role,
-      userId,
-    )
+    await db
+      .update(user)
+      .set({
+        name: field(form, 'name'),
+        title: field(form, 'title', 120, true),
+        role,
+        updatedAt: new Date(),
+      })
+      .where(eq(user.id, userId))
     return
   }
   requireAccess(actor, 'users.manage')

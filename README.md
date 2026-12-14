@@ -4,7 +4,7 @@
 
 ## 本地开发
 
-使用 Node.js 24+ 和 pnpm 11。首次运行时安装依赖，复制环境配置并生成会话密钥。
+使用 Node.js 24+ 和 pnpm 12。首次运行时安装依赖，复制环境配置并生成会话密钥。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -12,25 +12,26 @@ cp -n .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-将随机值写入本地 `.env` 的 `SESSION_SECRET`。用自己的邮箱替换示例邮箱，在项目根目录执行下列命令。
+将随机值写入本地 `.env` 的 `SESSION_SECRET`，创建独立的 PostgreSQL 数据库并配置 `DATABASE_URL`。用自己的邮箱替换示例邮箱，在项目根目录执行下列命令。
 
 ```sh
+pnpm db:migrate
 pnpm admin:init admin@example.com
 pnpm dev
 ```
 
-初始化命令仅供空库使用，自动完成迁移并在终端显示一次随机密码。也可在运行该命令时通过进程环境传入 `ADMIN_PASSWORD`（12 至 128 个字符），不要把密码写进仓库或共享日志。默认打开 <http://localhost:3000>，登录后在「概览 → 当前账号 → 修改我的密码」更换密码。
+初始化命令仅供空库使用，在终端显示一次随机密码。也可在运行该命令时通过进程环境传入 `ADMIN_PASSWORD`（12 至 128 个字符），不要把密码写进仓库或共享日志。默认打开 <http://localhost:3000>，登录后在「概览 → 当前账号 → 修改我的密码」更换密码。
 
 | 配置项            | 用途                                                                                                        |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- |
 | `SESSION_SECRET`  | 至少 32 字符的随机密钥，传给 Better Auth。替换后原登录会话失效                                              |
 | `BETTER_AUTH_URL` | 浏览器实际访问的来源，默认 `http://localhost:3000`。协议、域名、端口须匹配。反向代理部署使用外部 HTTPS 地址 |
-| `DATABASE_PATH`   | SQLite 文件，默认 `.data/dashboard.sqlite`。生产部署指定持久卷上的绝对路径，初始化命令和应用使用同一路径    |
+| `DATABASE_URL`    | PostgreSQL 连接串，仅服务端读取。远程连接按服务商要求配置 TLS 和证书                                        |
 | `VITE_APP_NAME`   | 可选，构建时确定应用名称                                                                                    |
 
 ## 账号与权限
 
-使用 Better Auth 服务端 API 和 Admin 插件，登录方式为邮箱和密码。前端使用 Solid 2 与 ui-sdk，未引入面向 Solid 1 的可选客户端适配器。没有公开注册或演示登录入口。登录会话有效期固定为 7 天，登录限流记录存入 SQLite。已登录页面和接口响应使用 `private, no-store`。
+使用 Better Auth 服务端 API 和 Admin 插件，登录方式为邮箱和密码。前端使用 Solid 2 与 ui-sdk，未引入面向 Solid 1 的可选客户端适配器。没有公开注册或演示登录入口。登录会话有效期固定为 7 天，登录限流记录存入 PostgreSQL。已登录页面和接口响应使用 `private, no-store`。
 
 | 路径                                             | 访问范围                                                                         |
 | ------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -78,25 +79,28 @@ pnpm dev
 - `pnpm format` 用 Oxfmt 整理代码，`pnpm format:check` 验证格式。生成的路由和环境类型随模板工具再生成。
 - `pnpm check` 依次运行 lint、格式检查、类型检查和测试。
 
-## 单实例部署
+## PostgreSQL 与 Drizzle
 
-1. 安装 Node.js 24 和项目指定的 pnpm 11，在项目根目录运行 `pnpm install --frozen-lockfile`。生产服务使用独立的非特权账号和持久化本地磁盘，预留数据库、WAL 和快照空间。
-2. 通过进程环境或仅服务账号可读的 `.env` 设置 `SESSION_SECRET`、`BETTER_AUTH_URL` 和 `DATABASE_PATH`。例如外部地址为 `https://dashboard.example.com`，数据库在 `/srv/dashboard/data/live.sqlite`。密钥按「本地开发」生成并独立保管。
-3. 执行 `pnpm check` 和 `pnpm build`。保留项目运行依赖、脚本、源码和 `dist`。只有全新空库需要执行 `pnpm admin:init admin@example.com`，请替换为真实邮箱。
+应用使用 node-postgres 连接池，Better Auth 和业务查询共用 [Drizzle 表定义](src/server/schema.ts)。修改表定义后运行 `pnpm db:generate`，审阅并提交 [迁移文件](drizzle)。在发布前备份数据库，使用有建表权限的账号运行一次 `pnpm db:migrate`。应用启动不会自动改表。旧版 SQLite 文件请单独保留，迁移命令只管理 PostgreSQL 表结构，不会导入历史数据。
+
+服务端测试需要 PostgreSQL、可创建临时库的专用测试账号以及与服务端匹配的 `pg_dump` 和 `pg_restore`。在终端设置 `TEST_DATABASE_URL`，例如 `postgresql://localhost:5432/postgres`。测试会为每个用例创建随机命名的临时库，结束后删除。请勿使用生产实例。[GitHub Actions](.github/workflows/ci.yml) 使用独立 PostgreSQL 服务执行迁移、检查、测试和构建。
+
+## 部署
+
+1. 安装 Node.js 24 和 pnpm 12，在项目根目录运行 `pnpm install --frozen-lockfile`。
+2. 通过进程环境或仅服务账号可读的 `.env` 设置 `SESSION_SECRET`、`BETTER_AUTH_URL` 和 `DATABASE_URL`。密钥按「本地开发」生成并独立保管。
+3. 执行 `pnpm check` 和 `pnpm build`。保留项目运行依赖、脚本、源码、`drizzle` 和 `dist`。运行 `pnpm db:migrate` 后，仅全新空库需要执行 `pnpm admin:init admin@example.com`，请替换为真实邮箱。
 4. 在进程管理器中以项目目录为工作目录运行 `HOST=127.0.0.1 PORT=3000 pnpm start`，设置异常重启。反向代理通过 HTTPS 转发到本地 3000 端口，保留外部 Host 和 Origin，覆盖客户端提供的转发头。静态文件服务只允许公开 `dist/client`。
-5. 从外部地址检查登录、成员查询、角色与日志权限和退出。升级前完成备份。首次访问数据库时 Better Auth 迁移自身表，应用按 SQLite 的 `user_version` 顺序执行[业务迁移](src/server/database.ts)。
-
-[GitHub Actions](.github/workflows/ci.yml) 在拉取请求和推送到 main 时执行锁文件安装、静态检查、测试、生产构建和生成类型检查。测试使用独立临时数据库。
+5. 从外部地址检查登录、成员查询、角色与日志权限和退出。
 
 ## 在线备份与恢复演练
 
-备份命令读取当前 `DATABASE_PATH`，支持服务运行期间创建一致的 SQLite 快照。目标目录需支持硬链接。两个命令都会检查完整性、外键和核心表，拒绝覆盖现有文件。请为每次演练使用不同的文件名。
+使用独立的应用数据库。安装 PostgreSQL 客户端工具后，`pnpm db:backup` 从 `DATABASE_URL` 导出整个数据库的自定义格式快照，包含密码哈希和审计数据，排除登录会话数据，拒绝覆盖已有文件。限制备份目录权限并加密保存。
 
 ```sh
-pnpm db:backup /srv/dashboard/backups/before-upgrade.sqlite
-pnpm db:restore /srv/dashboard/backups/before-upgrade.sqlite /srv/dashboard/data/restored.sqlite
+pnpm db:backup /srv/dashboard/backups/before-upgrade.dump
+# 在环境中将 RESTORE_DATABASE_URL 指向新建空库
+pnpm db:restore /srv/dashboard/backups/before-upgrade.dump
 ```
 
-- 快照含账号、密码哈希、登录会话和审计数据。限制备份目录权限，加密后异地保存，在升级前和定期任务中运行备份。
-- 恢复到新文件时会清除旧会话。先用相同版本在隔离实例验证，例如临时设置 `DATABASE_PATH=/srv/dashboard/data/restored.sqlite BETTER_AUTH_URL=http://127.0.0.1:3105 HOST=127.0.0.1 PORT=3105 pnpm start`。使用已有账号重新登录，核对角色权限、成员和审计记录，确认旧会话不可用。
-- 正式切换前暂停写入并停止原服务，保存最新快照。将服务的 `DATABASE_PATH` 指向已验证的新数据库后重启。恢复点之后的写入不会自动合并。若检查失败，停机后切回原数据库路径和对应代码版本。保留原库及其 WAL 文件，避免混用不同快照的文件。
+只恢复可信快照。恢复命令使用独立的 `RESTORE_DATABASE_URL`，以单个事务执行。先在隔离环境用相同版本重新登录并核对成员、权限、审计记录。正式切换前暂停写入，保存最新快照并恢复到新库，核对后更新 `DATABASE_URL` 并重启。保留原库以便回滚，恢复点之后的写入不会自动合并。

@@ -1,6 +1,25 @@
 packages:
   - '.'
 
+skills:
+  dirs:
+    - .agents/skills
+
+permissions:
+  solid-js:
+    skills: true
+  '@solidjs/web':
+    skills: true
+  '@solidjs/diagnostics':
+    skills: true
+  '@ui-sdk/core':
+    skills: true
+  drizzle-kit:
+    skills: true
+
+allowBuilds:
+  esbuild: false
+
 # pnpm settings for this project (honored even for a single-package project —
 # this file marks the workspace root). The Solid packages release in lockstep
 # and templates track them closely; exclude the whole family from any
