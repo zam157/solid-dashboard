@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: ci_password
           POSTGRES_DB: dashboard
@@ -27,6 +27,18 @@ jobs:
       TEST_DATABASE_URL: postgresql://postgres:ci_password@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
+      - name: Use PostgreSQL 17 backup and restore tools
+        run: |
+          pg_bin=/usr/lib/postgresql/17/bin
+          if [[ ! -x "$pg_bin/pg_dump" || ! -x "$pg_bin/pg_restore" ]]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y postgresql-client-17
+          fi
+          "$pg_bin/pg_dump" --version
+          "$pg_bin/pg_restore" --version
+          echo "$pg_bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
