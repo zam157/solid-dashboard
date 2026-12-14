@@ -1,3 +1,5 @@
+import { stubPopover } from '../testing/test-popover'
+import { SubmitForm } from '../account-form/AccountForm'
 import { createRouter, memoryHistory, useLocation } from '@solidjs/router'
 import { cleanup, render, screen } from '@solidjs/testing-library'
 import { createAgent } from '@ui-sdk/solid/agent'
@@ -7,7 +9,7 @@ import WorkspaceTabs, { type WorkspaceTab } from './WorkspaceTabs'
 
 afterEach(cleanup)
 
-function setup() {
+function setup(cacheLimit = 10, onSave?: (form: FormData) => Promise<void>) {
   const history = memoryHistory('/ada')
   const Router = createRouter({ history, routes: [{ path: '/' }, { path: '/:member' }] })
   const home: WorkspaceTab = {
@@ -26,10 +28,14 @@ function setup() {
         path,
         label,
         icon: 'i-lucide-user-round',
-        render: () => <input aria-label={label} />,
+        render: () => (
+          <SubmitForm path="/api/manage" label="保存" onSave={onSave}>
+            <input aria-label={label} name="name" />
+          </SubmitForm>
+        ),
       }
     }
-    return <WorkspaceTabs home={home} current={current()} />
+    return <WorkspaceTabs cacheLimit={cacheLimit} home={home} current={current()} />
   }
   render(() => <Router>{() => <Workspace />}</Router>)
   return history
@@ -69,4 +75,119 @@ it('allows selecting the pinned tab through the named workspace control', async 
   expect(result.ok, result.error?.message).toBe(true)
   await vi.waitFor(() => expect(history.get()).toBe('/'))
   expect(screen.getByRole('tab', { name: '概览' })).toHaveAttribute('aria-selected', 'true')
+})
+
+async function menu(label: string, action: string) {
+  const tab = screen.getByRole('tab', { name: label })
+  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
+  const item = await screen.findByRole('menuitem', { name: action })
+  item.click()
+  await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+}
+
+it('pins background tabs and keeps pinned pages across bulk closes', async () => {
+  stubPopover()
+  const history = setup()
+  const first = await screen.findByRole('textbox', { name: 'ada' })
+  history.set({ value: '/grace' })
+  await screen.findByRole('textbox', { name: 'grace' })
+  await menu('ada', '固定标签页')
+  expect(history.get()).toBe('/grace')
+  expect(screen.queryByRole('button', { name: '关闭 ada' })).toBeNull()
+  await menu('概览', '关闭右侧标签页')
+  await vi.waitFor(() => expect(history.get()).toBe('/'))
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  expect(first).toBeInTheDocument()
+  await menu('ada', '取消固定')
+  expect(screen.getByRole('button', { name: '关闭 ada' })).toBeInTheDocument()
+})
+
+it('reloads only the requested page and protects drafts on batch close', async () => {
+  stubPopover()
+  const history = setup()
+  const first = await screen.findByRole<HTMLInputElement>('textbox', { name: 'ada' })
+  first.value = '草稿'
+  first.dispatchEvent(new Event('input', { bubbles: true }))
+  await vi.waitFor(() => expect(screen.getByRole('img', { name: '未保存' })).toBeInTheDocument())
+  const leave = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(leave)
+  expect(leave.defaultPrevented).toBe(true)
+  history.set({ value: '/grace' })
+  const second = await screen.findByRole('textbox', { name: 'grace' })
+  await menu('grace', '刷新')
+  await vi.waitFor(() => expect(second).not.toBeInTheDocument())
+  expect(first).toHaveValue('草稿')
+  await menu('概览', '关闭其他标签页')
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('ada')
+  screen.getByRole('button', { name: '取消' }).click()
+  await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(history.get()).toBe('/grace')
+  expect(screen.getAllByRole('tab')).toHaveLength(3)
+  await menu('概览', '关闭其他标签页')
+  const discard = await screen.findByRole('button', { name: '放弃修改' })
+  discard.click()
+  await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1))
+  expect(first).not.toBeInTheDocument()
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+})
+
+it('evicts the least recently visited clean panel, retaining its tab', async () => {
+  const history = setup(2)
+  const first = await screen.findByRole('textbox', { name: 'ada' })
+  history.set({ value: '/grace' })
+  const second = await screen.findByRole('textbox', { name: 'grace' })
+  history.back()
+  await vi.waitFor(() => expect(first).toBeVisible())
+  history.set({ value: '/eve' })
+  await screen.findByRole('textbox', { name: 'eve' })
+  expect(first).toBeInTheDocument()
+  expect(second).not.toBeInTheDocument()
+  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  history.set({ value: '/grace' })
+  expect(await screen.findByRole('textbox', { name: 'grace' })).not.toBe(second)
+})
+
+it('protects pending and failed submissions and resumes eviction once saved', async () => {
+  const pending = Promise.withResolvers<void>()
+  const save = vi.fn(() => pending.promise)
+  const history = setup(1, save)
+  const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'ada' })
+  field.value = 'edited'
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  field.form!.requestSubmit()
+  const close = screen.getByRole('button', { name: '关闭 ada' })
+  await vi.waitFor(() => expect(close).toBeDisabled())
+  pending.reject(new Error('保存失败'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('保存失败')
+  history.set({ value: '/grace' })
+  await screen.findByRole('textbox', { name: 'grace' })
+  expect(screen.getByText(/缓存已满/)).toBeVisible()
+  expect(field).toHaveValue('edited')
+  save.mockResolvedValueOnce(undefined)
+  field.form!.requestSubmit()
+  await vi.waitFor(() => expect(field).not.toBeInTheDocument())
+  expect(screen.queryByText(/缓存已满/)).toBeNull()
+  expect(screen.getAllByRole('tab')).toHaveLength(3)
+})
+
+it('guards Delete but allows a forced session reload', async () => {
+  stubPopover()
+  setup()
+  const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'ada' })
+  field.value = 'edited'
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  await screen.findByRole('img', { name: '未保存' })
+  try {
+    document.body.hidden = true
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+  } finally {
+    document.body.hidden = false
+  }
+  screen
+    .getByRole('tab', { name: /ada/ })
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('ada')
+  screen.getByRole('button', { name: '取消' }).click()
+  await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(field).toHaveValue('edited')
 })

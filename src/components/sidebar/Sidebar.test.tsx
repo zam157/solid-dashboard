@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
 import { createAgent } from '@ui-sdk/solid/agent'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { stubPopover } from '../test-popover'
+import { stubPopover } from '../testing/test-popover'
 import { Sidebar } from './Sidebar'
 
 afterEach(() => {
@@ -29,12 +29,7 @@ function setup() {
         onLogout,
         icon: () => <span />,
       }}
-      groups={[
-        {
-          label: '工作台',
-          items: [{ href: '/members', label: '成员', icon: () => <span /> }],
-        },
-      ]}
+      items={[{ href: '/members', label: '成员', icon: () => <span /> }]}
     >
       <main>内容</main>
     </Sidebar>

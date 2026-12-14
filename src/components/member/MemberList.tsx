@@ -1,6 +1,6 @@
 import { For } from 'solid-js'
-import type { Member } from '../lib/access'
-import { paths } from '../router'
+import type { Member } from '../../lib/access'
+import { paths } from '../../router'
 import MemberAvatar from './MemberAvatar'
 
 export default function MemberList(props: { members: readonly Member[] }) {

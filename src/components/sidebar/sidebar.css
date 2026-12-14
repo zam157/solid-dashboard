@@ -63,12 +63,6 @@
   color: var(--sidebar-muted-foreground);
 }
 
-.sidebar-group-label {
-  overflow: hidden;
-  color: var(--sidebar-muted-foreground);
-  white-space: nowrap;
-}
-
 .sidebar-link {
   min-block-size: 2rem;
   padding: 0.375rem 0.5rem;
@@ -80,13 +74,6 @@
 
 .sidebar-link-icon {
   inline-size: 1rem;
-}
-
-.sidebar-link-icon .member-avatar {
-  inline-size: 1rem;
-  block-size: 1rem;
-  border-radius: 0.25rem;
-  font-size: 0.5rem;
 }
 
 .sidebar-link-chevron {
@@ -199,7 +186,7 @@
     display: flex;
   }
 
-  .sidebar-desktop :is(.sidebar-link, .sidebar-identity, .sidebar-group) {
+  .sidebar-desktop :is(.sidebar-link, .sidebar-identity) {
     overflow: clip;
   }
 
@@ -214,10 +201,6 @@
 
   .sidebar-layout[data-sidebar-collapsed] {
     grid-template-columns: 3.5rem minmax(0, 1fr);
-  }
-
-  .sidebar-layout[data-sidebar-collapsed] .sidebar-desktop .sidebar-group-label {
-    margin-block-start: -2rem;
   }
 
   .sidebar-layout[data-sidebar-collapsed] .sidebar-desktop {
@@ -255,9 +238,5 @@
       padding var(--sidebar-resize),
       margin-block var(--sidebar-resize),
       min-block-size var(--sidebar-resize);
-  }
-
-  .sidebar-layout[data-sidebar-ready] .sidebar-desktop .sidebar-group-label {
-    transition: margin-block-start var(--sidebar-resize);
   }
 }

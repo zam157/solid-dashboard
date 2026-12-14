@@ -1,4 +1,5 @@
 import { createContext, createSignal, createEffect, useContext } from 'solid-js'
+import { PageContext } from './drafts'
 import type { Workspace } from './access'
 
 export const WorkspaceContext = createContext<{
@@ -16,6 +17,7 @@ export function useWorkspace() {
 export async function submit(url: string, fields: FormData) {
   const response = await fetch(url, { method: 'POST', body: fields })
   if (response.status === 401 || response.status === 409) {
+    document.body.hidden = true
     location.reload()
     throw new Error('账号或权限已变更，请重新登录')
   }
@@ -79,11 +81,12 @@ export function watchSession(scope: string | null, expiresAt?: number) {
 
 export function useRead<T>(url: () => string, initial: (workspace: Workspace) => T | undefined) {
   const { state } = useWorkspace()
+  const page = useContext(PageContext)
   const [result, setResult] = createSignal<{ value: T }>()
   const [pending, setPending] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
   const [revision, setRevision] = createSignal(0)
-  const data = () => (result()?.value === undefined ? initial(state()) : result()?.value)
+  const data = () => (result() ? result()?.value : page?.fresh ? undefined : initial(state()))
   createEffect(
     () => ({ url: url(), snapshot: state(), revision: revision() }),
     ({ url, snapshot }) => {

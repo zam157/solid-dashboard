@@ -19,8 +19,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuSeparator,
-} from '../DropdownMenu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip'
+} from '../dropdown-menu/DropdownMenu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip/Tooltip'
 import './sidebar.css'
 
 export interface SidebarLink {
@@ -34,16 +34,10 @@ interface SidebarIdentityLink extends SidebarLink {
   accessibleLabel?: string
 }
 
-export interface SidebarGroup {
-  label: string
-  items: readonly SidebarLink[]
-  chevrons?: boolean
-}
-
 interface SidebarProps {
   brand: SidebarIdentityLink
   account: SidebarIdentityLink & { onLogout: () => Promise<void> }
-  groups: readonly SidebarGroup[]
+  items: readonly SidebarLink[]
   navigationLabel: string
   toolbar?: JSX.Element
 }
@@ -139,56 +133,42 @@ function SidebarNavigation(props: {
   id?: string
   collapsed?: boolean
   label: string
-  groups: readonly SidebarGroup[]
+  items: readonly SidebarLink[]
   onNavigate?: NavigateHandler
 }) {
   return (
-    <nav
-      id={props.id}
-      class="sidebar-navigation flex flex-col gap-4 pb-2 pt-4"
-      aria-label={props.label}
-    >
-      <For each={props.groups} keyed={(group) => group.label}>
-        {(group) => (
-          <section class="sidebar-group" aria-label={group().label}>
-            <h2 class="sidebar-group-label flex h-8 items-center px-2 text-xs font-medium">
-              {group().label}
-            </h2>
-            <Loading>
-              <ul class="sidebar-links flex flex-col gap-1">
-                <For each={group().items} keyed={(item) => String(item.href)}>
-                  {(item) => (
-                    <li class="min-w-0">
-                      <Tooltip disabled={!props.collapsed} type="label">
-                        <TooltipTrigger
-                          class="sidebar-link flex min-w-0 items-center gap-2"
-                          render={(link) => <a {...link} href={item().href} />}
-                          aria-label={item().label}
-                          onClick={(event) => props.onNavigate?.(event)}
-                        >
-                          <span class="sidebar-link-icon" aria-hidden="true">
-                            {item().icon()}
-                          </span>
-                          <span class="sidebar-label flex-1 truncate">{item().label}</span>
-                          <Show when={group().chevrons}>
-                            <span
-                              class="sidebar-link-chevron i-lucide-chevron-right size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                          </Show>
-                        </TooltipTrigger>
-                        <TooltipContent side="right" sideOffset={12}>
-                          {item().label}
-                        </TooltipContent>
-                      </Tooltip>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Loading>
-          </section>
-        )}
-      </For>
+    <nav id={props.id} class="sidebar-navigation py-2" aria-label={props.label}>
+      <Loading>
+        <ul class="sidebar-links flex flex-col gap-1">
+          <For each={props.items} keyed={(item) => String(item.href)}>
+            {(item) => (
+              <li class="min-w-0">
+                <Tooltip disabled={!props.collapsed} type="label">
+                  <TooltipTrigger
+                    class="sidebar-link flex min-w-0 items-center gap-2"
+                    render={(link) => <a {...link} href={item().href} />}
+                    aria-label={item().label}
+                    onClick={(event) => props.onNavigate?.(event)}
+                  >
+                    <span class="sidebar-link-icon" aria-hidden="true">
+                      {item().icon()}
+                    </span>
+                    <span class="sidebar-label flex-1 truncate">{item().label}</span>
+
+                    <span
+                      class="sidebar-link-chevron i-lucide-chevron-right size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent side="right" sideOffset={12}>
+                    {item().label}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Loading>
     </nav>
   )
 }
@@ -236,7 +216,7 @@ export function Sidebar(props: ParentProps<SidebarProps>) {
             id={navigationId}
             collapsed={collapsed()}
             label={props.navigationLabel}
-            groups={props.groups}
+            items={props.items}
           />
         </div>
         <footer class="sidebar-footer">
@@ -293,7 +273,7 @@ export function Sidebar(props: ParentProps<SidebarProps>) {
                 <div class="sidebar-scroll flex-1">
                   <SidebarNavigation
                     label={props.navigationLabel}
-                    groups={props.groups}
+                    items={props.items}
                     onNavigate={closeOnNavigate}
                   />
                 </div>

@@ -10,8 +10,10 @@ import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
 import { Button } from '@ui-sdk/solid/button'
 import { Field, FieldLabel } from '@ui-sdk/solid/field'
 import { Input } from '@ui-sdk/solid/input'
-import { createSignal, Show, type ParentProps } from 'solid-js'
-import { submit, switchSession, useWorkspace } from '../lib/workspace'
+import { createSignal, Show, onSettled, useContext, type ParentProps } from 'solid-js'
+import { FormChanged, useFormDraft } from '../../lib/drafts'
+import { createDiscardDialog } from '../workspace/DiscardDialog'
+import { submit, switchSession, useWorkspace } from '../../lib/workspace'
 
 export function TextField(props: {
   name: string
@@ -58,22 +60,31 @@ export function SubmitForm(
     wide?: boolean
     secondary?: boolean
     onPending?: (value: boolean) => void
+    onDirty?: (value: boolean) => void
     dialog?: boolean
   }>,
 ) {
+  const draft = useFormDraft((value) => props.onDirty?.(value))
   let submitting = false
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   return (
     <form
+      ref={draft.ref}
       class="grid gap-3"
       method="post"
       action={props.path}
-      onInput={() => setSaved(false)}
+      onInput={() => {
+        setSaved(false)
+        draft.update()
+      }}
+      onChange={draft.update}
       onSubmit={async (event) => {
         event.preventDefault()
         if (submitting) return
+        const submitted = draft.start()
+        let savedValues: string | undefined
         submitting = true
         props.onPending?.(true)
         const form = event.currentTarget
@@ -89,17 +100,28 @@ export function SubmitForm(
           await props.onSave(fields)
           for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]'))
             input.value = ''
+          savedValues = submitted
           setSaved(true)
         } catch (error) {
           setError(error instanceof Error ? error.message : '操作失败，请重试')
         } finally {
+          draft.finish(savedValues)
           submitting = false
           props.onPending?.(false)
           setPending(false)
         }
       }}
     >
-      {props.children}
+      <FormChanged
+        value={() =>
+          onSettled(() => {
+            setSaved(false)
+            draft.update()
+          })
+        }
+      >
+        {props.children}
+      </FormChanged>
       <Show when={error()}>
         <p class="field-error" role="alert">
           {error()}
@@ -140,6 +162,7 @@ type ManageProps = ParentProps<{
   secondary?: boolean
   confirm?: string
   onPending?: (value: boolean) => void
+  onDirty?: (value: boolean) => void
 }>
 
 export function ManageForm(props: ManageProps) {
@@ -150,6 +173,7 @@ export function ManageForm(props: ManageProps) {
       secondary={props.secondary}
       dialog={!!props.onPending}
       onPending={props.onPending}
+      onDirty={props.onDirty}
       label={props.label}
       onSave={(fields) => save(fields).then(props.onSaved)}
     >
@@ -171,12 +195,14 @@ export function CheckField(props: {
   checked?: boolean
   required?: boolean
 }) {
+  const changed = useContext(FormChanged)
   return (
     <label class="flex items-center gap-2 text-sm">
       <Checkbox
         name={props.name}
         value={props.value}
         defaultChecked={props.checked}
+        onCheckedChange={changed}
         required={props.required}
         class="account-checkbox grid size-4 shrink-0 place-items-center rounded border"
       >
@@ -195,7 +221,10 @@ export function ManageDialog(
   const [open, setOpen] = createSignal(false)
   const [pending, setPending] = createSignal(false)
   const [saved, setSaved] = createSignal(false)
+  const { confirm, DiscardDialog } = createDiscardDialog()
+  let dirty = false
   function done() {
+    dirty = false
     setOpen(false)
     setSaved(true)
     props.onSaved?.()
@@ -205,6 +234,16 @@ export function ManageDialog(
       open={open()}
       onOpenChange={(next, details) => {
         if (pending()) return details.cancel()
+        if (!next && dirty) {
+          details.cancel()
+          void confirm(props.title).then((accepted) => {
+            if (accepted) {
+              dirty = false
+              setOpen(false)
+            }
+          })
+          return
+        }
         setSaved(false)
         setOpen(next)
       }}
@@ -231,10 +270,14 @@ export function ManageDialog(
           label={props.label}
           confirm={props.confirm}
           onPending={setPending}
+          onDirty={(value) => {
+            dirty = value
+          }}
           onSaved={done}
         >
           {props.children}
         </ManageForm>
+        <DiscardDialog />
       </DialogContent>
     </Dialog>
   )

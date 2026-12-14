@@ -3,8 +3,8 @@ import { Input } from '@ui-sdk/solid/input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { For, Show, createEffect, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { defaults, type Page, type Tables, type TableName } from '../lib/tables'
-import { useRead } from '../lib/workspace'
+import { defaults, type Page, type Tables, type TableName } from '../../lib/tables'
+import { useRead } from '../../lib/workspace'
 
 interface TableQuery {
   sort: string

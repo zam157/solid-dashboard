@@ -1,19 +1,20 @@
 import { useNavigate } from '@solidjs/router'
 import { Button } from '@ui-sdk/solid/button'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
-import {
-  Errored,
-  For,
-  Loading,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  onSettled,
-  type ParentProps,
-} from 'solid-js'
+import { Errored, For, Loading, Show, createEffect, onSettled, type ParentProps } from 'solid-js'
 
 import type { JSX } from '@solidjs/web'
+import { MenuContextTrigger } from '@ui-sdk/solid/menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../dropdown-menu/DropdownMenu'
+import { PageContext } from '../../lib/drafts'
+import { createDiscardDialog } from './DiscardDialog'
+import { createTabState, type CloseMode } from './tabState'
 import './workspace.css'
 
 export interface WorkspaceTab {
@@ -44,22 +45,13 @@ function PageContent(props: ParentProps) {
 }
 
 export default function WorkspaceTabs(
-  props: ParentProps<{ home: WorkspaceTab; current?: WorkspaceTab }>,
+  props: ParentProps<{ home: WorkspaceTab; current?: WorkspaceTab; cacheLimit?: number }>,
 ) {
   const navigate = useNavigate()
   let strip: HTMLElement | undefined
-  const active = () => props.current?.path
-
-  // A pinned tab can be visible before its page is visited. Only mount visited pages.
-  const [opened, setOpened] = createSignal<WorkspaceTab[]>((previous = []) => {
-    const tab = props.current
-    if (!tab || previous.some((item) => item.path === tab.path)) return previous
-    return [...previous, tab]
-  })
-  const tabs = createMemo(() => [
-    props.home,
-    ...opened().filter((tab) => tab.path !== props.home.path),
-  ])
+  const state = createTabState(props)
+  const { active, tabs, forms, pinned, targets } = state
+  const { confirm, DiscardDialog } = createDiscardDialog()
   createEffect(
     () => active(),
     () => {
@@ -68,16 +60,31 @@ export default function WorkspaceTabs(
     },
   )
 
-  function close(path: string) {
-    const index = tabs().findIndex((tab) => tab.path === path)
-    if (index <= 0) return
-    if (path === active()) {
-      navigate(tabs()[index - 1].path, { replace: true, scroll: false })
-    }
-    setOpened((items) => items.filter((item) => item.path !== path))
+  function focusActive() {
     onSettled(() =>
       strip?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }),
     )
+  }
+  function disabled(path: string, mode: CloseMode) {
+    const items = targets(path, mode)
+    return !items.length || items.some((tab) => forms.pending(tab.path))
+  }
+  async function run(tab: WorkspaceTab, mode: CloseMode | 'refresh') {
+    const items = mode === 'refresh' ? [tab] : targets(tab.path, mode)
+    if (!items.length || items.some((item) => forms.pending(item.path))) return
+    const dirty = items.filter((item) => forms.dirty(item.path))
+    if (dirty.length && !(await confirm(dirty.map((item) => item.label).join('、')))) return
+    if (items.some((item) => forms.pending(item.path))) return
+    if (mode === 'refresh') {
+      state.refresh(tab.path)
+      return
+    }
+    if (items.some((item) => item.path === active())) {
+      const next = mode === 'close' ? tabs()[tabs().indexOf(tab) - 1] : tab
+      navigate(next.path, { replace: true, scroll: false })
+    }
+    state.remove(items)
+    focusActive()
   }
 
   return (
@@ -101,42 +108,133 @@ export default function WorkspaceTabs(
         >
           <For each={tabs()} keyed={(tab) => tab.path}>
             {(tab) => (
-              <div class="workspace-item relative flex items-center rounded-md">
-                <TabsTab
-                  class="workspace-tab flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-3"
-                  value={tab().path}
-                  title={tab().label}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Delete' && tab().path !== props.home.path) {
-                      event.preventDefault()
-                      close(tab().path)
-                    }
-                  }}
-                >
-                  <span class={['size-3.5 shrink-0', tab().icon]} aria-hidden="true" />
-                  <span class="truncate">{tab().label}</span>
-                </TabsTab>
-                <Show when={tab().path !== props.home.path}>
-                  <Button
-                    class="workspace-close mr-1 grid size-6 shrink-0 place-items-center rounded-full bg-clip-content p-0.5"
-                    aria-label={`关闭 ${tab().label}`}
-                    onClick={() => close(tab().path)}
+              <DropdownMenu>
+                <MenuContextTrigger class="workspace-item relative flex items-center rounded-md">
+                  <TabsTab
+                    class="workspace-tab flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-3"
+                    value={tab().path}
+                    title={tab().label}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Delete' && !pinned(tab().path)) {
+                        event.preventDefault()
+                        void run(tab(), 'close')
+                      }
+                    }}
                   >
-                    <span class="i-lucide-x size-3.5" aria-hidden="true" />
-                  </Button>
-                </Show>
-              </div>
+                    <span class={['size-3.5 shrink-0', tab().icon]} aria-hidden="true" />
+                    <span class="truncate">{tab().label}</span>
+                    <Show when={forms.dirty(tab().path)}>
+                      <span
+                        class="size-1.5 shrink-0 rounded-full bg-foreground"
+                        aria-label="未保存"
+                        role="img"
+                      />
+                    </Show>
+                  </TabsTab>
+                  <DropdownMenuTrigger
+                    class="workspace-more grid size-6 shrink-0 place-items-center rounded-full"
+                    aria-label={tab().label + ' 标签页操作'}
+                  >
+                    <span class="i-lucide-ellipsis size-4" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <Show when={pinned(tab().path) && tab().path !== props.home.path}>
+                    <span
+                      class="i-lucide-pin muted mr-2 size-3.5 shrink-0"
+                      aria-label="已固定"
+                      role="img"
+                    />
+                  </Show>
+                  <Show when={!pinned(tab().path)}>
+                    <Button
+                      class="workspace-close mr-1 grid size-6 shrink-0 place-items-center rounded-full bg-clip-content p-0.5"
+                      disabled={forms.pending(tab().path)}
+                      aria-label={`关闭 ${tab().label}`}
+                      onClick={() => void run(tab(), 'close')}
+                    >
+                      <span class="i-lucide-x size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Show>
+                </MenuContextTrigger>
+                <DropdownMenuContent class="w-42" align="start">
+                  <DropdownMenuItem
+                    disabled={
+                      forms.pending(tab().path) ||
+                      !state.cache().some((entry) => entry.tab.path === tab().path)
+                    }
+                    onSelect={() => {
+                      void run(tab(), 'refresh')
+                    }}
+                  >
+                    <span class="i-lucide-refresh-cw muted size-4" aria-hidden="true" />
+                    刷新
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={tab().path === props.home.path}
+                    onSelect={() => state.togglePin(tab().path)}
+                  >
+                    <span
+                      class={[
+                        'muted size-4',
+                        pinned(tab().path) ? 'i-lucide-pin-off' : 'i-lucide-pin',
+                      ]}
+                      aria-hidden="true"
+                    />
+                    {pinned(tab().path) ? '取消固定' : '固定标签页'}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={disabled(tab().path, 'close')}
+                    onSelect={() => {
+                      void run(tab(), 'close')
+                    }}
+                  >
+                    <span class="i-lucide-x muted size-4" aria-hidden="true" />
+                    关闭
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={disabled(tab().path, 'others')}
+                    onSelect={() => {
+                      void run(tab(), 'others')
+                    }}
+                  >
+                    <span class="i-lucide-copy-x muted size-4" aria-hidden="true" />
+                    关闭其他标签页
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={disabled(tab().path, 'right')}
+                    onSelect={() => {
+                      void run(tab(), 'right')
+                    }}
+                  >
+                    <span class="i-lucide-arrow-right-to-line muted size-4" aria-hidden="true" />
+                    关闭右侧标签页
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </For>
         </TabsList>
-        <For each={opened()} keyed={(tab) => tab.path}>
-          {(tab) => (
-            <TabsPanel class="dashboard-main min-w-0 p-4 lg:p-6" value={tab().path} keepMounted>
-              <PageContent>{tab().render()}</PageContent>
+        <Show when={state.overLimit()}>
+          <p role="status" class="muted px-4 py-1 text-xs">
+            缓存已满，请保存修改、取消固定或关闭部分标签页。
+          </p>
+        </Show>
+        <For each={state.cache()}>
+          {(entry) => (
+            <TabsPanel class="dashboard-main min-w-0 p-4 lg:p-6" value={entry.tab.path} keepMounted>
+              <PageContext
+                value={{
+                  fresh: entry.fresh,
+                  report: (key, status) => forms.report(entry.tab.path, key, status),
+                }}
+              >
+                <PageContent>{entry.tab.render()}</PageContent>
+              </PageContext>
             </TabsPanel>
           )}
         </For>
       </Tabs>
+      <DiscardDialog />
       <div class="dashboard-main min-w-0 p-4 lg:p-6" hidden={!!props.current}>
         <PageContent>{props.children}</PageContent>
       </div>

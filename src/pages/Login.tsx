@@ -1,6 +1,6 @@
 import { Title } from '@solidjs/meta'
 import { env } from 'virtual:solid-env/client'
-import { SubmitForm, TextField } from '../components/AccountForm'
+import { SubmitForm, TextField } from '../components/account-form/AccountForm'
 
 export default function Login() {
   return (

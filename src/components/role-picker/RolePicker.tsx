@@ -7,7 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui-sdk/solid/select'
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
+import { For, Show, createMemo, createSignal, useContext, onSettled } from 'solid-js'
+
+import { FormChanged } from '../../lib/drafts'
 
 interface Role {
   id: string
@@ -15,6 +17,7 @@ interface Role {
 }
 
 export default function RolePicker(props: { roles: Role[]; value?: string }) {
+  const changed = useContext(FormChanged)
   const items = createMemo(() => props.roles.map((role) => ({ value: role.id, label: role.name })))
   const [initialValue, setInitialValue] = createSignal<string>()
 
@@ -54,7 +57,13 @@ export default function RolePicker(props: { roles: Role[]; value?: string }) {
     >
       <Field class="grid gap-2">
         <FieldLabel class="field-label">角色</FieldLabel>
-        <Select name="role" items={items()} defaultValue={initialValue() || undefined} required>
+        <Select
+          onValueChange={changed}
+          name="role"
+          items={items()}
+          defaultValue={initialValue() || undefined}
+          required
+        >
           <SelectTrigger class="field-control account-trigger">
             <SelectValue />
             <span class="i-lucide-chevron-down size-4 shrink-0" aria-hidden="true" />

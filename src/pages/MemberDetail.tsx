@@ -1,8 +1,13 @@
 import { Show, createEffect } from 'solid-js'
 import { Button } from '@ui-sdk/solid/button'
-import MemberAvatar from '../components/MemberAvatar'
-import { ManageDialog, ManageForm, PasswordField, TextField } from '../components/AccountForm'
-import RolePicker from '../components/RolePicker'
+import MemberAvatar from '../components/member/MemberAvatar'
+import {
+  ManageDialog,
+  ManageForm,
+  PasswordField,
+  TextField,
+} from '../components/account-form/AccountForm'
+import RolePicker from '../components/role-picker/RolePicker'
 import { can, canEdit } from '../lib/access'
 import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'

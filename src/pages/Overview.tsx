@@ -1,15 +1,17 @@
+import { Button } from '@ui-sdk/solid/button'
+import { PageContext } from '../lib/drafts'
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
-import { For, Show, createMemo, createSignal } from 'solid-js'
+import { For, Show, createMemo, createSignal, useContext } from 'solid-js'
 
 import { DashboardPanel, PageHeader, StatCard } from '../components/dashboard/Dashboard'
 import PeriodPicker from '../components/dashboard/PeriodPicker'
 import TrafficChart from '../components/dashboard/TrafficChart'
-import MemberAvatar from '../components/MemberAvatar'
-import MemberList from '../components/MemberList'
+import MemberAvatar from '../components/member/MemberAvatar'
+import MemberList from '../components/member/MemberList'
 import { getDemoTraffic, trafficCsv, trafficReport } from '../lib/traffic'
-import { can } from '../lib/access'
-import { SubmitForm, TextField, PasswordField } from '../components/AccountForm'
-import { useWorkspace } from '../lib/workspace'
+import { can, type Workspace } from '../lib/access'
+import { SubmitForm, TextField, PasswordField } from '../components/account-form/AccountForm'
+import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
 function PeriodChange(props: { current: number; previous: number }) {
@@ -34,6 +36,38 @@ function PeriodChange(props: { current: number; previous: number }) {
 
 export default function Overview() {
   const { state } = useWorkspace()
+  const page = useContext(PageContext)
+  return (
+    <Show when={page?.fresh} fallback={<OverviewContent snapshot={state()} />}>
+      <ReloadedOverview />
+    </Show>
+  )
+}
+
+function ReloadedOverview() {
+  const { data, failed, retry } = useRead<Workspace>(
+    () => '/api/workspace',
+    () => undefined,
+  )
+  return (
+    <>
+      <Show when={failed()}>
+        <p role="alert" class="text-sm">
+          概览更新失败。
+          <Button class="button button-secondary button-sm" onClick={retry}>
+            重试
+          </Button>
+        </p>
+      </Show>
+      <Show when={data()} fallback={failed() ? null : <p role="status">正在加载…</p>}>
+        {(snapshot) => <OverviewContent snapshot={snapshot()} />}
+      </Show>
+    </>
+  )
+}
+
+function OverviewContent(props: { snapshot: Workspace }) {
+  const state = () => props.snapshot
   const actor = () => state().actor
   const users = () => state().users
   const visible = () => can(actor(), 'users.read')

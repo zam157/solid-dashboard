@@ -94,3 +94,25 @@
     block-size: 2rem;
   }
 }
+
+.workspace-more {
+  color: var(--muted-foreground);
+}
+
+.workspace-more:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .workspace-more {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .workspace-more {
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+}

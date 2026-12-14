@@ -9,6 +9,12 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
 }
 
+function textField(form: FormData, key: string) {
+  const value = form.get(key)
+  if (value !== null && typeof value !== 'string') throw new RequestError('表单字段必须为文本')
+  return value ?? ''
+}
+
 async function authenticate(
   data: Database,
   request: Request,
@@ -21,12 +27,12 @@ async function authenticate(
   const body =
     endpoint === 'sign-in/email'
       ? {
-          email: String(form.get('email') ?? '').trim(),
-          password: String(form.get('password') ?? ''),
+          email: textField(form, 'email').trim(),
+          password: textField(form, 'password'),
         }
       : endpoint === 'change-password'
         ? {
-            currentPassword: String(form.get('currentPassword') ?? ''),
+            currentPassword: textField(form, 'currentPassword'),
             newPassword: passwordOf(form),
             revokeOtherSessions: true,
           }
@@ -75,8 +81,8 @@ export async function handleApi(data: Database, request: Request) {
       if (!['/api/login', '/api/logout', '/api/password', '/api/manage'].includes(path))
         return json(null, 404)
       const actor = path === '/api/login' ? null : await identify(data, request.headers)
-      const operation = path === '/api/manage' ? String(form.get('action')) : path.slice(5)
-      let target = path === '/api/password' ? actor?.id : String(form.get('id') ?? '')
+      const operation = path === '/api/manage' ? textField(form, 'action') : path.slice(5)
+      let target = path === '/api/password' ? actor?.id : textField(form, 'id')
       let author: { id: string; name: string } | null = actor
       let success = false
       try {
@@ -116,6 +122,7 @@ export async function handleApi(data: Database, request: Request) {
     if (!actor) return json(null, 401)
     const scope = request.headers.get('x-workspace-scope')
     if (scope && scope !== actor.scope) return json(null, 409)
+    if (path === '/api/workspace') return json(await workspace(data, actor))
     if (path === '/api/users') return json(await usersPage(data, actor, query))
     if (path === '/api/member') return json(await findMember(data, actor, query.get('id') ?? ''))
     if (path === '/api/roles') return json(await rolesPage(data, actor, query))

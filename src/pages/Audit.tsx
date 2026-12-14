@@ -1,5 +1,5 @@
 import { PageHeader } from '../components/dashboard/Dashboard'
-import DataTable from '../components/DataTable'
+import DataTable from '../components/data-table/DataTable'
 
 const timestamp = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',

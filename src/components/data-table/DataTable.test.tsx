@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@solidjs/testing-library'
 import { createAgent } from '@ui-sdk/solid/agent'
 import { afterEach, expect, it, vi } from 'vitest'
-import { WorkspaceContext } from '../lib/workspace'
-import { builtins, type Workspace } from '../lib/access'
+import { WorkspaceContext } from '../../lib/workspace'
+import { builtins, type Workspace } from '../../lib/access'
 import DataTable from './DataTable'
 
 afterEach(() => {

@@ -5,10 +5,10 @@ import { useRouteMatches } from '@solidjs/router'
 import { createMemo, createSignal, onSettled, Show, type ParentProps } from 'solid-js'
 import { env } from 'virtual:solid-env/client'
 
-import ThemeToggle from './components/ThemeToggle'
+import ThemeToggle from './components/theme-toggle/ThemeToggle'
 import WorkspaceTabs from './components/workspace/WorkspaceTabs'
-import MemberAvatar from './components/MemberAvatar'
-import { Sidebar, type SidebarGroup } from './components/sidebar/Sidebar'
+import MemberAvatar from './components/member/MemberAvatar'
+import { Sidebar, type SidebarLink } from './components/sidebar/Sidebar'
 import { can, pagePermission, type Workspace } from './lib/access'
 import { getWorkspace } from './lib/users'
 import { submit, switchSession, watchSession, WorkspaceContext } from './lib/workspace'
@@ -40,55 +40,40 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
         )
       : undefined,
   )
-  const groups = createMemo<SidebarGroup[]>(() => {
-    const navigation: SidebarGroup = {
-      label: '工作台',
-      chevrons: true,
-      items: [
-        {
-          href: paths(),
-          label: '概览',
-          icon: () => <span class="i-lucide-layout-dashboard size-4" />,
-        },
-        ...(can(actor(), 'users.read')
-          ? [
-              {
-                href: paths.users(),
-                label: '成员',
-                icon: () => <span class="i-lucide-users-round size-4" />,
-              },
-            ]
-          : []),
-        ...(can(actor(), 'roles.read')
-          ? [
-              {
-                href: paths.roles(),
-                label: '角色管理',
-                icon: () => <span class="i-lucide-shield-check size-4" />,
-              },
-            ]
-          : []),
-        ...(can(actor(), 'audit.read')
-          ? [
-              {
-                href: paths.audit(),
-                label: '审计日志',
-                icon: () => <span class="i-lucide-scroll-text size-4" />,
-              },
-            ]
-          : []),
-      ],
-    }
-    const items = state()
-      .users.filter((user) => !user.disabled)
-      .slice(0, 5)
-      .map((user) => ({
-        href: paths.users(user.id),
-        label: user.name,
-        icon: () => <MemberAvatar name={user.name} />,
-      }))
-    return items.length ? [navigation, { label: '团队成员', items }] : [navigation]
-  })
+  const items = createMemo<SidebarLink[]>(() => [
+    {
+      href: paths(),
+      label: '概览',
+      icon: () => <span class="i-lucide-layout-dashboard size-4" />,
+    },
+    ...(can(actor(), 'users.read')
+      ? [
+          {
+            href: paths.users(),
+            label: '成员',
+            icon: () => <span class="i-lucide-users-round size-4" />,
+          },
+        ]
+      : []),
+    ...(can(actor(), 'roles.read')
+      ? [
+          {
+            href: paths.roles(),
+            label: '角色管理',
+            icon: () => <span class="i-lucide-shield-check size-4" />,
+          },
+        ]
+      : []),
+    ...(can(actor(), 'audit.read')
+      ? [
+          {
+            href: paths.audit(),
+            label: '审计日志',
+            icon: () => <span class="i-lucide-scroll-text size-4" />,
+          },
+        ]
+      : []),
+  ])
   async function logout() {
     await submit('/api/logout', new FormData())
     switchSession()
@@ -105,7 +90,7 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
       <Title>{env.VITE_APP_NAME}</Title>
       <Sidebar
         navigationLabel="主导航"
-        groups={groups()}
+        items={items()}
         brand={{
           href: paths(),
           label: env.VITE_APP_NAME,

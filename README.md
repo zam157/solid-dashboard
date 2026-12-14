@@ -50,7 +50,7 @@ pnpm dev
 
 ## 业务页面
 
-成员、角色、审计日志共用 [DataTable](src/components/DataTable.tsx)。输入关键词、切换筛选或点击列头会在服务端重新查询。筛选和排序回到第一页。每页显示 10 条，刷新按钮保留当前条件。成员详情按 ID 单独读取，概览统计覆盖整张成员表。
+成员、角色、审计日志共用 [DataTable](src/components/data-table/DataTable.tsx)。输入关键词、切换筛选或点击列头会在服务端重新查询。筛选和排序回到第一页。每页显示 10 条，刷新按钮保留当前条件。成员详情按 ID 单独读取，概览统计覆盖整张成员表。
 
 列表接口返回 `{ rows, total, page, size }`。例如 `GET /api/users?filter=active&q=example&sort=name&direction=asc&page=2&size=10`。页码从 1 开始，支持每页 5、10、20 或 50 条，排序方向为 `asc` 或 `desc`。筛选值默认为 `all`，排序字段和筛选值在[查询定义](src/server/tables.ts)中按表限制。
 
@@ -60,22 +60,25 @@ pnpm dev
 | 角色     | `builtin`、`custom`  | `name`、`builtin`                            |
 | 审计日志 | `success`、`failure` | `time`、`actor`、`action`、`success`         |
 
-[账户表单](src/components/AccountForm.tsx)中，`SubmitForm` 负责提交状态、失败重试和防重复提交，`ManageForm` 附加会话范围与业务操作，`ManageDialog` 提供弹窗。停用账号、重置密码需确认。服务端仍会校验所有字段和权限。
+[账户表单](src/components/account-form/AccountForm.tsx)中，`SubmitForm` 负责提交状态、失败重试和防重复提交，`ManageForm` 附加会话范围与业务操作，`ManageDialog` 提供弹窗。停用账号、重置密码需确认。服务端仍会校验所有字段和权限。
 
 审计页面按北京时间展示。审计表保存操作者的 ID 和姓名、时间、操作名称、对象和结果。登录失败显示「未登录」，不保存尝试使用的邮箱、密码、会话令牌或原始表单。登录、退出、改密及成员和角色变更会记录结果。日志保存在同一个数据库中，尚未自动清理或外部归档。应按实际留存要求管理数据和备份。
 
 ## 工作区标签页
 
-概览固定在首位，访问成员列表或成员详情会按路径打开标签页。再次打开同一路径会选中已有标签。方向键移动焦点，回车或空格切换，Delete 或关闭按钮关闭标签。关闭当前标签时选中左侧标签。
+概览始终固定在首位。右键单击标签、按 Shift+F10 或轻触「…」可刷新单页、固定或取消固定、关闭当前标签、其他标签或右侧标签。批量关闭会跳过固定项。方向键移动焦点，回车或空格切换，Delete 关闭普通标签。单独关闭当前标签后选中左侧标签。
 
-页面首次访问时加载。切换时保留已挂载的视图、表单输入、筛选和滚动位置，关闭时释放。刷新浏览器会清空内存中的标签和草稿，按当前网址重新加载。退出登录后，所有已打开的页面都会卸载。
+切换标签保留表单、筛选和滚动位置。圆点表示有未保存的修改，关闭或刷新涉及草稿的页面时会统一确认，提交中的页面暂时不能关闭或刷新。
+
+默认缓存 10 个已挂载页面。超限时优先释放最久未访问的普通页面，保留标签入口，再次访问时重新加载。当前页、固定页、有草稿或正在提交的页面不会自动释放。如果所有页面都受保护，允许暂时超限。刷新浏览器会清空标签和草稿，按当前网址重新加载。退出登录或授权变更时直接清空工作区。
 
 新增可缓存页面时，在文件路由的 `route.info.page` 中声明页面标识，路由负责预加载和文档标题。在 [页面注册表](src/pages/workspace.tsx) 中提供图标、标题和视图，使用本次匹配的参数创建页面实例。未注册的路由仍由默认路由出口展示。
 
 ## 样式与检查
 
 - UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。Neutral 配色集中在 `src/theme.css`。顶栏可选择亮色、暗色或跟随系统，默认暗色。选择保存在当前浏览器的 `dashboard-theme` Cookie 中。跟随系统时由 CSS 的 `color-scheme` 和 `light-dark()` 实时匹配系统偏好。
-- `pnpm lint` 运行 Oxlint，包含 Solid 2 规则和禁止行尾分号的 `@stylistic/semi`。
+- `pnpm lint` 使用 Oxlint 和 tsrs 执行类型感知检查，包含 Solid 2 规则、`typescript/no-deprecated` 和禁止行尾分号的 `@stylistic/semi`。
+- `pnpm typecheck` 使用 `tsrs --noEmit` 独立检查类型。
 - `pnpm format` 用 Oxfmt 整理代码，`pnpm format:check` 验证格式。生成的路由和环境类型随模板工具再生成。
 - `pnpm check` 依次运行 lint、格式检查、类型检查和测试。
 

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@solidjs/testing-library'
 import { createAgent } from '@ui-sdk/solid/agent'
 import { afterEach, expect, it, vi } from 'vitest'
-import { stubPopover } from './test-popover'
+import { stubPopover } from '../testing/test-popover'
 import ThemeToggle from './ThemeToggle'
 
 afterEach(() => {

@@ -1,7 +1,7 @@
 import { For, Show } from 'solid-js'
-import { CheckField, ManageDialog, TextField } from '../components/AccountForm'
+import { CheckField, ManageDialog, TextField } from '../components/account-form/AccountForm'
 import { PageHeader } from '../components/dashboard/Dashboard'
-import DataTable from '../components/DataTable'
+import DataTable from '../components/data-table/DataTable'
 import { can, grants, type Grant, type Role } from '../lib/access'
 import { useWorkspace } from '../lib/workspace'
 

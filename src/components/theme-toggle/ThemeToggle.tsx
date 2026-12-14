@@ -1,5 +1,5 @@
 import { createSignal, For } from 'solid-js'
-import { applyTheme, getTheme, type Theme } from '../lib/theme'
+import { applyTheme, getTheme, type Theme } from '../../lib/theme'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,7 +7,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from './DropdownMenu'
+} from '../dropdown-menu/DropdownMenu'
 
 const themes = {
   light: { label: '亮色', icon: 'i-lucide-sun' },

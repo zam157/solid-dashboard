@@ -80,6 +80,16 @@ it('keeps an administrator and session through restart, rejects repeat initializ
   expect((await call('users', admin.cookie)).status).toBe(401)
 })
 
+it('refreshes overview data only for a valid workspace session', async () => {
+  expect((await call('workspace')).status).toBe(401)
+  const { cookie } = await login()
+  const stale = new Request(origin + '/api/workspace', {
+    headers: { cookie, 'x-workspace-scope': 'stale' },
+  })
+  expect((await handleApi(data, stale)).status).toBe(409)
+  expect(await (await call('workspace', cookie)).json()).toMatchObject({ total: 1, completed: 0 })
+})
+
 it('denies anonymous, tampered, expired and cross-origin requests', async () => {
   expect((await call('users')).status).toBe(401)
   expect((await call('manage', '', { action: 'create' })).status).toBe(401)
