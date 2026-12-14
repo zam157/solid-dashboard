@@ -1,15 +1,16 @@
-import { count, eq, sql } from 'drizzle-orm'
+import { and, count, eq, sql } from 'drizzle-orm'
 import { isAvatar } from '../lib/profile'
 import { changeMemberStatus } from './memberActions'
 import { revokeDevice } from './profile'
-import { roles, user } from './schema'
+import { account, session, roles, user } from './schema'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   builtins,
   can,
   canEdit,
-  grants,
-  type Grant,
+  canDelegate,
+  permissions as keys,
+  withDependencies,
   type Principal,
   type Workspace,
 } from '../lib/access'
@@ -60,6 +61,7 @@ export async function workspace(
 ): Promise<Workspace> {
   const { db } = data
   const visible = can(actor, 'users.read')
+  const needsRoles = can(actor, 'users.assignRole') || can(actor, 'users.resetPassword')
   const [stats, initialUsers, preview, customRoles] = await Promise.all([
     visible
       ? db
@@ -68,17 +70,17 @@ export async function workspace(
       : [],
     visible && path === '/users' ? usersPage(data, actor) : undefined,
     visible && path !== '/users' ? previewMembers(data, actor) : [],
-    can(actor, 'users.manage')
-      ? db.select({ id: roles.id, name: roles.name }).from(roles).orderBy(roles.name)
-      : [],
+    needsRoles ? db.select().from(roles).orderBy(roles.name) : [],
   ])
   const result: Workspace = {
     actor,
     users: initialUsers?.rows.slice(0, 5) ?? preview,
     total: stats[0]?.total ?? 0,
     completed: stats[0]?.completed ?? 0,
-    roles: can(actor, 'users.manage')
-      ? [...builtins.map(({ id, name }) => ({ id, name })), ...customRoles]
+    roles: needsRoles
+      ? [...builtins, ...customRoles]
+          .filter((role) => canDelegate(actor, role))
+          .map(({ id, name }) => ({ id, name }))
       : [],
   }
   if (initialUsers) result.initial = { users: initialUsers }
@@ -92,26 +94,42 @@ export async function workspace(
 }
 
 async function saveRole(data: Database, actor: Principal, form: FormData) {
-  requireAccess(actor, 'roles.manage')
   const id = field(form, 'id', 80, true)
-  const existing = id && (await findRole(data, id))
+  const assign = can(actor, 'roles.assignPermissions')
+  const rename = can(actor, 'roles.edit')
+  if (!id) requireAccess(actor, 'roles.create')
+  else if (!rename && !assign) throw new RequestError('没有修改角色的权限', 403)
+  const existing = id ? await findRole(data, id) : undefined
   if (id && (!existing || existing.builtin)) throw new RequestError('无法修改内置或不存在的角色')
-  const name = field(form, 'name', 32)
+  if (existing && (existing.id === actor.role.id || !canDelegate(actor, existing)))
+    throw new RequestError('不能修改本人或权限超出范围的角色', 403)
+  const name = existing && !form.has('name') ? existing.name : field(form, 'name', 32)
+  if (existing && name !== existing.name && !rename)
+    throw new RequestError('没有修改角色名称的权限', 403)
   if (builtins.some((role) => role.name === name)) throw new RequestError('角色名称已存在')
-  const permissions = (Object.keys(grants) as Grant[]).filter((key) =>
-    form.getAll('permissions').includes(key),
-  )
-  if (
-    (permissions.includes('users.edit') || permissions.includes('users.export')) &&
-    !permissions.includes('users.read')
-  )
-    permissions.push('users.read')
+  const submitted = form.getAll('permissions')
+  if (submitted.length && !assign) throw new RequestError('无权为角色分配权限', 403)
+  const permissions = assign
+    ? withDependencies(keys.filter((key) => submitted.includes(key)))
+    : (existing?.permissions ?? [])
+  if (permissions.some((key) => !can(actor, key)))
+    throw new RequestError('不可授予本人没有的权限', 403)
   const roleId = id || randomUUID()
   try {
-    await data.db
-      .insert(roles)
-      .values({ id: roleId, name, permissions })
-      .onConflictDoUpdate({ target: roles.id, set: { name, permissions } })
+    if (existing) {
+      const updated = await data.db
+        .update(roles)
+        .set({ name, permissions })
+        .where(
+          and(
+            eq(roles.id, id),
+            eq(roles.name, existing.name),
+            eq(roles.permissions, existing.permissions),
+          ),
+        )
+        .returning({ id: roles.id })
+      if (!updated.length) throw new RequestError('角色已变化，请刷新后重试')
+    } else await data.db.insert(roles).values({ id: roleId, name, permissions })
   } catch (error) {
     if (
       error instanceof Error &&
@@ -125,15 +143,20 @@ async function saveRole(data: Database, actor: Principal, form: FormData) {
   return roleId
 }
 
-async function roleFrom(data: Database, form: FormData) {
+async function roleFrom(data: Database, actor: Principal, form: FormData) {
+  requireAccess(actor, 'users.assignRole')
   const role = await findRole(data, field(form, 'role'))
   if (!role) throw new RequestError('请选择有效角色')
+  if (!canDelegate(actor, role)) throw new RequestError('不能分配该角色', 403)
   return role.id
 }
 
 export async function update(data: Database, actor: Principal, headers: Headers, form: FormData) {
   const action = field(form, 'action')
   const { db, auth } = data
+  if (action === 'enable' || action === 'disable') {
+    return changeMemberStatus(data, actor, form, action === 'disable', field(form, 'id'))
+  }
   if (action === 'bulkEnable' || action === 'bulkDisable') {
     return changeMemberStatus(data, actor, form, action === 'bulkDisable')
   }
@@ -159,11 +182,12 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   }
   if (action === 'role') return saveRole(data, actor, form)
   if (action === 'create') {
-    requireAccess(actor, 'users.manage')
+    requireAccess(actor, 'users.create')
     const email = field(form, 'email', 254).toLowerCase()
     const name = field(form, 'name')
     const password = passwordOf(form)
-    const role = await roleFrom(data, form)
+    const role =
+      form.has('role') && form.get('role') !== 'user' ? await roleFrom(data, actor, form) : 'user'
     const result = await auth.api.createUser({
       body: { email, name, password, data: { role, title: field(form, 'title', 120, true) } },
     })
@@ -172,38 +196,51 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   const userId = field(form, 'id')
   const target = await findMember(data, actor, userId)
   if (!target) throw new RequestError('成员不存在', 404)
-  if (action === 'edit') {
-    if (!canEdit(actor, target)) throw new RequestError('没有修改该成员的权限', 403)
-    const role = form.has('role') ? await roleFrom(data, form) : target.roleId
-    if (role !== target.roleId) {
-      requireAccess(actor, 'users.manage')
-      if (actor.id === userId) throw new RequestError('不能修改自己的角色')
+  if (action === 'edit' || action === 'assign') {
+    if (action === 'edit' && !canEdit(actor, target))
+      throw new RequestError('没有修改该成员的权限', 403)
+    const changes: Partial<Pick<typeof user.$inferInsert, 'role' | 'name' | 'title'>> = {}
+    if (action === 'edit') {
+      changes.name = field(form, 'name')
+      changes.title = field(form, 'title', 120, true)
     }
-    await db
+    if (action === 'assign' || form.has('role')) {
+      const role = await roleFrom(data, actor, form)
+      if (actor.id === userId) throw new RequestError('不能修改自己的角色')
+      await checkTargetRole(data, actor, target.roleId)
+      changes.role = role
+    }
+    const updated = await db
       .update(user)
-      .set({
-        name: field(form, 'name'),
-        title: field(form, 'title', 120, true),
-        role,
-        updatedAt: new Date(),
-      })
-      .where(eq(user.id, userId))
+      .set({ ...changes, updatedAt: new Date() })
+      .where(and(eq(user.id, userId), eq(user.role, target.roleId)))
+      .returning({ id: user.id })
+    if (!updated.length) throw new RequestError('成员角色已变更，请刷新后重试')
     return
   }
-  requireAccess(actor, 'users.manage')
+  if (action !== 'reset') throw new RequestError('未知操作')
+  requireAccess(actor, 'users.resetPassword')
   if (actor.id === userId) throw new RequestError('不能对当前账号执行此操作')
-  switch (action) {
-    case 'disable':
-      await auth.api.banUser({ headers, body: { userId } })
-      break
-    case 'enable':
-      await auth.api.unbanUser({ headers, body: { userId } })
-      break
-    case 'reset':
-      await auth.api.setUserPassword({ headers, body: { userId, newPassword: passwordOf(form) } })
-      await auth.api.revokeUserSessions({ headers, body: { userId } })
-      break
-    default:
-      throw new RequestError('未知操作')
-  }
+  await checkTargetRole(data, actor, target.roleId)
+  const hash = await (await auth.$context).password.hash(passwordOf(form))
+  await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ role: user.role })
+      .from(user)
+      .where(eq(user.id, userId))
+      .for('update')
+    if (current?.role !== target.roleId) throw new RequestError('成员角色已变更，请刷新后重试')
+    const updated = await tx
+      .update(account)
+      .set({ password: hash, updatedAt: new Date() })
+      .where(and(eq(account.userId, userId), eq(account.providerId, 'credential')))
+      .returning({ id: account.id })
+    if (!updated.length) throw new RequestError('该成员没有密码账号')
+    await tx.delete(session).where(eq(session.userId, userId))
+  })
+}
+
+async function checkTargetRole(data: Database, actor: Principal, id: string) {
+  const role = await findRole(data, id)
+  if (!role || !canDelegate(actor, role)) throw new RequestError('目标成员的角色超出授权范围', 403)
 }

@@ -1,21 +1,21 @@
-import { Show } from 'solid-js'
+import { Can, usePermission } from '../components/permission/Can'
 import { ManageDialog, PasswordField, TextField } from '../components/account-form/AccountForm'
 import DataTable from '../components/data-table/DataTable'
 import MemberActions from '../components/member/MemberActions'
 import MemberAvatar from '../components/member/MemberAvatar'
 import RolePicker from '../components/role-picker/RolePicker'
-import { can } from '../lib/access'
 import { useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
 export default function Members() {
   const { state } = useWorkspace()
+  const { any } = usePermission()
   return (
     <DataTable
       table="users"
       label="成员"
       selection={
-        can(state().actor, 'users.manage') || can(state().actor, 'users.export')
+        any(['users.enable', 'users.disable', 'users.export'])
           ? (selection) => <MemberActions selection={selection} />
           : undefined
       }
@@ -72,7 +72,7 @@ export default function Members() {
         },
       ]}
     >
-      <Show when={can(state().actor, 'users.manage')}>
+      <Can permission="users.create">
         <ManageDialog
           trigger="新增成员"
           title="新增成员"
@@ -82,10 +82,15 @@ export default function Members() {
         >
           <TextField name="name" label="姓名" />
           <TextField name="email" type="email" label="邮箱" max={254} />
-          <RolePicker roles={state().roles} value="user" />
+          <Can
+            permission="users.assignRole"
+            fallback={<p class="muted text-sm">新账号默认为只读成员。</p>}
+          >
+            <RolePicker roles={state().roles} value="user" />
+          </Can>
           <PasswordField />
         </ManageDialog>
-      </Show>
+      </Can>
     </DataTable>
   )
 }

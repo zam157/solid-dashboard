@@ -1,11 +1,14 @@
-import { For, Show } from 'solid-js'
-import { CheckField, ManageDialog, TextField } from '../components/account-form/AccountForm'
+import { Show } from 'solid-js'
+import { ManageDialog, TextField } from '../components/account-form/AccountForm'
 import { PageHeader } from '../components/dashboard/Dashboard'
 import DataTable from '../components/data-table/DataTable'
-import { can, grants, type Grant, type Role } from '../lib/access'
+import { Can, usePermission } from '../components/permission/Can'
+import PermissionTree from '../components/permission/PermissionTree'
+import { canDelegate, grants, type Role } from '../lib/access'
 import { useWorkspace } from '../lib/workspace'
 
 function RoleEditor(props: { role?: Role }) {
+  const { can } = usePermission()
   return (
     <ManageDialog
       action="role"
@@ -14,29 +17,30 @@ function RoleEditor(props: { role?: Role }) {
       title={props.role ? '编辑角色' : '新增角色'}
       label="保存角色"
       id={props.role?.id}
-      description="所有成员均可查看概览。编辑或导出成员会同时授予查看成员权限。"
+      description={
+        can('roles.assignPermissions')
+          ? '仅可授予自己拥有的权限，选择操作会自动勾选查看权限。'
+          : props.role
+            ? '修改名称不会更改原有权限。'
+            : '新角色默认仅可访问概览和个人中心。'
+      }
     >
-      <TextField name="name" label="角色名称" max={32} value={props.role?.name} />
-      <fieldset class="grid gap-2">
-        <legend class="mb-2 text-sm font-medium">权限范围</legend>
-        <For each={Object.keys(grants) as Grant[]}>
-          {(key) => (
-            <CheckField
-              name="permissions"
-              value={key}
-              label={grants[key]}
-              checked={props.role?.permissions.includes(key)}
-            />
-          )}
-        </For>
-      </fieldset>
+      <Show
+        when={!props.role || can('roles.edit')}
+        fallback={<p class="text-sm font-medium">{props.role?.name}</p>}
+      >
+        <TextField name="name" label="角色名称" max={32} value={props.role?.name} />
+      </Show>
+      <Can permission="roles.assignPermissions">
+        <PermissionTree initial={props.role?.permissions ?? []} />
+      </Can>
     </ManageDialog>
   )
 }
 
 export default function Roles() {
   const { state } = useWorkspace()
-  const manage = () => can(state().actor, 'roles.manage')
+  const { any } = usePermission()
   return (
     <div class="grid min-w-0 gap-4">
       <PageHeader title="角色管理" />
@@ -67,7 +71,7 @@ export default function Roles() {
               <span class="muted inline-block min-w-40">
                 {role.id === 'admin'
                   ? '全部权限，含账号管理和审计日志'
-                  : role.permissions.map((key) => grants[key as Grant]).join('、') || '仅查看概览'}
+                  : role.permissions.map((key) => grants[key]).join('、') || '仅查看概览'}
               </span>
             ),
           },
@@ -77,7 +81,12 @@ export default function Roles() {
             cell: (role) => (
               <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                 <Show
-                  when={manage() && !role.builtin}
+                  when={
+                    any(['roles.edit', 'roles.assignPermissions']) &&
+                    !role.builtin &&
+                    role.id !== state().actor.role.id &&
+                    canDelegate(state().actor, role)
+                  }
                   fallback={<span class="muted text-xs">只读</span>}
                 >
                   <RoleEditor role={role} />
@@ -87,9 +96,9 @@ export default function Roles() {
           },
         ]}
       >
-        <Show when={manage()}>
+        <Can permission="roles.create">
           <RoleEditor />
-        </Show>
+        </Can>
       </DataTable>
     </div>
   )

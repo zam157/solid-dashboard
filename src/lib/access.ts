@@ -2,12 +2,43 @@ import type { Page, Tables } from './tables'
 
 export const grants = {
   'users.read': '查看成员',
-  'users.export': '导出成员',
+  'users.create': '新增成员',
   'users.edit': '编辑成员资料',
+  'users.enable': '启用成员',
+  'users.disable': '停用成员',
+  'users.resetPassword': '重置密码',
+  'users.assignRole': '分配角色',
+  'users.export': '导出成员',
   'roles.read': '查看角色',
+  'roles.create': '新增角色',
+  'roles.edit': '编辑角色名称',
+  'roles.assignPermissions': '分配权限',
+  'audit.read': '查看审计日志',
 }
 export type Grant = keyof typeof grants
-export type Permission = Grant | 'audit.read' | 'users.manage' | 'roles.manage'
+export type Permission = Grant
+export const permissions = Object.keys(grants) as Permission[]
+export const permissionGroups = [
+  {
+    label: '成员管理',
+    read: 'users.read',
+    keys: permissions.filter((key) => key.startsWith('users.')),
+  },
+  {
+    label: '角色管理',
+    read: 'roles.read',
+    keys: permissions.filter((key) => key.startsWith('roles.')),
+  },
+  { label: '审计日志', read: 'audit.read', keys: ['audit.read'] },
+] satisfies { label: string; read: Permission; keys: Permission[] }[]
+
+export function withDependencies(input: Permission[]) {
+  const result = new Set(input)
+  for (const group of permissionGroups) {
+    if (group.keys.some((key) => result.has(key))) result.add(group.read)
+  }
+  return [...result]
+}
 
 export interface Role {
   id: string
@@ -20,15 +51,7 @@ export const builtins: Role[] = [
   {
     id: 'admin',
     name: '管理员',
-    permissions: [
-      'users.read',
-      'users.edit',
-      'users.manage',
-      'users.export',
-      'roles.read',
-      'roles.manage',
-      'audit.read',
-    ],
+    permissions,
     builtin: true,
   },
   { id: 'user', name: '只读成员', permissions: ['users.read'], builtin: true },
@@ -69,8 +92,27 @@ export function can(actor: Principal, permission: Permission) {
   return actor.role.permissions.includes(permission)
 }
 
+export function canDelegate(actor: Principal, role: Pick<Role, 'id' | 'permissions'>) {
+  return (
+    actor.role.id === 'admin' ||
+    (role.id !== 'admin' && role.permissions.every((key) => can(actor, key)))
+  )
+}
+
+export function canChangeStatus(
+  actor: Principal,
+  target: Pick<Member, 'id' | 'roleId'>,
+  disable: boolean,
+) {
+  return (
+    target.id !== actor.id &&
+    (target.roleId !== 'admin' || actor.role.id === 'admin') &&
+    can(actor, disable ? 'users.disable' : 'users.enable')
+  )
+}
+
 export function canEdit(actor: Principal, target: Member) {
-  return can(actor, 'users.edit') && (target.roleId !== 'admin' || can(actor, 'users.manage'))
+  return can(actor, 'users.edit') && (target.roleId !== 'admin' || actor.role.id === 'admin')
 }
 
 export function pagePermission(page: unknown): Permission | undefined {

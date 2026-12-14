@@ -158,6 +158,10 @@ it('enforces custom grants on every request and rejects stale drafts', async () 
   ).json()
   const id = result.users.find((member: { email: string }) => member.email === address).id
   const editor = await login(address)
+  expect(
+    (await editor.manage({ action: 'create', name: 'No', password, email: 'other@example.com' }))
+      .status,
+  ).toBe(403)
   const lookup = 'member-names?id=' + id + '&id=missing'
   expect((await call(lookup)).status).toBe(401)
   expect(await (await call(lookup, editor.cookie)).json()).toEqual([{ id, name: 'Editor' }])
@@ -518,4 +522,96 @@ it('grants CSV access with read access but without account management', async ()
   expect((await memberRequest(exporter, 'bulkDisable', ['someone'])).status).toBe(403)
   await admin.manage({ action: 'role', id: role, name: 'Exporter', permissions: 'users.read' })
   expect((await memberRequest(exporter, 'export', [], { range: 'filtered' })).status).toBe(409)
+})
+
+async function delegated(permission: string) {
+  const admin = await login()
+  const created = await (
+    await admin.manage({ action: 'role', name: 'Delegate', permissions: permission })
+  ).json()
+  const role = created.roles.at(-1).id
+  const address = 'delegate@example.com'
+  await admin.manage({ action: 'create', name: 'Delegate', email: address, password, role })
+  const client = await login(address)
+  return { admin, client, role, adminId: created.actor.id }
+}
+
+it('separates creation from role assignment and restricts delegated accounts to read-only by default', async () => {
+  const { client, adminId } = await delegated('users.create')
+  const fields = { action: 'create', email: 'new@example.com', name: 'New', password }
+  expect((await client.manage({ ...fields, role: 'admin' })).status).toBe(403)
+  const created = await client.manage(fields)
+  expect(created.status).toBe(200)
+  expect((await created.json()).users).toContainEqual(
+    expect.objectContaining({ email: fields.email, roleId: 'user' }),
+  )
+  expect((await client.manage({ action: 'assign', id: adminId, role: 'user' })).status).toBe(403)
+})
+
+it('checks status grants independently and rejects a whole batch containing a protected target', async () => {
+  const { client, adminId, admin } = await delegated('users.disable')
+  const id = randomUUID()
+  await data.db.insert(user).values({ id, name: 'A', email: 'a@example.com' })
+  expect((await memberRequest(client, 'bulkDisable', [id, adminId])).status).toBe(403)
+  expect((await client.manage({ action: 'disable', id: adminId })).status).toBe(403)
+  expect((await client.manage({ action: 'disable', id })).status).toBe(200)
+  expect((await memberRequest(client, 'bulkEnable', [id])).status).toBe(403)
+  expect((await client.manage({ action: 'enable', id })).status).toBe(403)
+  expect((await admin.manage({ action: 'enable', id })).status).toBe(200)
+  expect((await memberRequest(client, 'bulkDisable', [id])).status).toBe(200)
+})
+
+it('limits delegation to owned permissions without granting role creation, renaming or self-editing', async () => {
+  const { client, admin, role } = await delegated('roles.assignPermissions')
+  const result = await (await admin.manage({ action: 'role', name: 'Other' })).json()
+  const id = result.roles.find((row: { name: string }) => row.name === 'Other').id
+  expect((await client.manage({ action: 'role', name: 'New' })).status).toBe(403)
+  expect((await client.manage({ action: 'role', id: role })).status).toBe(403)
+  expect((await client.manage({ action: 'role', id, name: 'New' })).status).toBe(403)
+  expect((await client.manage({ action: 'role', id, permissions: 'users.create' })).status).toBe(
+    403,
+  )
+  expect((await client.manage({ action: 'role', id, permissions: 'roles.read' })).status).toBe(200)
+  expect((await call('audit', client.cookie)).status).toBe(403)
+})
+
+it('prevents assignment and password reset from targeting a more privileged account', async () => {
+  const { admin, client, role, adminId } = await delegated('users.assignRole')
+  const id = randomUUID()
+  await data.db.insert(user).values({ id, name: 'A', email: 'a@example.com' })
+  expect((await client.manage({ action: 'assign', id, role: 'admin' })).status).toBe(403)
+  expect((await client.manage({ action: 'assign', id: adminId, role: 'user' })).status).toBe(403)
+  expect((await client.manage({ action: 'assign', id, role })).status).toBe(200)
+  await admin.manage({
+    action: 'role',
+    id: role,
+    name: 'Delegate',
+    permissions: 'users.resetPassword',
+  })
+  const fresh = await login('delegate@example.com')
+  expect(
+    (await fresh.manage({ action: 'reset', id: adminId, password: randomUUID() })).status,
+  ).toBe(403)
+})
+
+it('preserves existing grants when a role editor only changes the name', async () => {
+  const { client, admin } = await delegated('roles.edit')
+  const result = await (
+    await admin.manage({ action: 'role', name: 'Other', permissions: 'roles.read' })
+  ).json()
+  const id = result.roles.find((row: { name: string }) => row.name === 'Other').id
+  expect(
+    (await client.manage({ action: 'role', id, name: 'Updated', permissions: 'roles.edit' }))
+      .status,
+  ).toBe(403)
+  expect((await client.manage({ action: 'role', id, name: 'Updated' })).status).toBe(200)
+  const listing = await (await call('roles?q=Updated', client.cookie)).json()
+  expect(listing.rows).toMatchObject([{ id, permissions: ['roles.read'] }])
+})
+
+it('permits audit access independently of user and role lists', async () => {
+  const { client } = await delegated('audit.read')
+  expect((await call('audit', client.cookie)).status).toBe(200)
+  expect((await call('users', client.cookie)).status).toBe(403)
+  expect((await call('roles', client.cookie)).status).toBe(403)
 })

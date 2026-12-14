@@ -1,6 +1,6 @@
 import { Button } from '@ui-sdk/solid/button'
 import { createSignal, For, Show } from 'solid-js'
-import { can, type Member } from '../../lib/access'
+import { can, canChangeStatus, type Member } from '../../lib/access'
 import { useWorkspace } from '../../lib/workspace'
 import { ManageDialog } from '../account-form/AccountForm'
 import type { Selection } from '../data-table/DataTable'
@@ -18,7 +18,7 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
   const actor = () => state().actor
   const selected = () => props.selection.rows
   const targets = (disable: boolean) =>
-    selected().filter((row) => row.id !== actor().id && row.disabled !== disable)
+    selected().filter((row) => canChangeStatus(actor(), row, disable) && row.disabled !== disable)
   async function download(range: 'selected' | 'filtered') {
     if (busy() || props.selection.disabled) return
     setBusy(true)
@@ -92,7 +92,12 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
           >
             已选 {selected().length} 项<span class="i-lucide-x size-3.5" aria-hidden="true" />
           </Button>
-          <Show when={can(actor(), 'users.manage') && !props.selection.disabled}>
+          <Show
+            when={
+              (can(actor(), 'users.enable') || can(actor(), 'users.disable')) &&
+              !props.selection.disabled
+            }
+          >
             <For each={[false, true]}>
               {(disable) => {
                 const rows = () => targets(disable)
@@ -127,8 +132,13 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
                 )
               }}
             </For>
-            <Show when={selected().some((row) => row.id === actor().id)}>
-              <span class="muted text-xs">批量启停跳过本人</span>
+            <Show
+              when={selected().some(
+                (row) =>
+                  row.id === actor().id || (row.roleId === 'admin' && actor().role.id !== 'admin'),
+              )}
+            >
+              <span class="muted text-xs">批量启停跳过本人及受保护账号</span>
             </Show>
           </Show>
         </div>

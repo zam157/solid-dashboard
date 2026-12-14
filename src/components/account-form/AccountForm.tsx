@@ -156,6 +156,7 @@ export function SubmitForm(
 
 type ManageProps = ParentProps<{
   action:
+    | 'assign'
     | 'edit'
     | 'reset'
     | 'enable'

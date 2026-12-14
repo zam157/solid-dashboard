@@ -1,6 +1,6 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
 
-export default function TableCheck(props: {
+export default function CheckboxControl(props: {
   label: string
   checked: boolean | 'indeterminate'
   disabled?: boolean

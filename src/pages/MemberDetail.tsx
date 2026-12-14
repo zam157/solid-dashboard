@@ -8,7 +8,7 @@ import {
   TextField,
 } from '../components/account-form/AccountForm'
 import RolePicker from '../components/role-picker/RolePicker'
-import { can, canEdit } from '../lib/access'
+import { can, canChangeStatus, canEdit } from '../lib/access'
 import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
 
@@ -33,7 +33,14 @@ export default function MemberDetail(props: { id: string }) {
       if (name) remember(props.id, name)
     },
   )
-  const manage = () => can(actor(), 'users.manage') && props.id !== actor().id
+  const inScope = () =>
+    props.id !== actor().id && state().roles.some((role) => role.id === user()?.roleId)
+  const assign = () => can(actor(), 'users.assignRole') && inScope()
+  const reset = () => can(actor(), 'users.resetPassword') && inScope()
+  const status = () => {
+    const row = user()
+    return row && canChangeStatus(actor(), row, !row.disabled)
+  }
 
   return (
     <div class="grid min-w-0 gap-3">
@@ -84,52 +91,58 @@ export default function MemberDetail(props: { id: string }) {
                       max={120}
                       optional
                     />
-                    <Show when={manage()}>
-                      <RolePicker roles={state().roles} value={member().roleId} />
-                    </Show>
                   </ManageForm>
                 </div>
               </Show>
             </section>
-            <Show when={manage()}>
+            <Show when={assign() || reset() || status()}>
               <section class="panel grid min-w-0 items-start gap-5 p-4 lg:grid-cols-2 lg:p-5">
-                <div class="grid min-w-0 gap-3">
-                  <h2 class="font-semibold">重置密码</h2>
-                  <div class="flex items-center gap-2">
-                    <ManageDialog
-                      title="重置密码"
-                      trigger="重置密码"
-                      action="reset"
-                      label="确认重置"
-                      description={`为 ${member().name} 设置新密码。`}
-                      id={props.id}
-                      secondary
-                      confirm="重置后将退出该成员的所有会话"
-                    >
-                      <PasswordField />
-                    </ManageDialog>
-                  </div>
-                </div>
-                <div class="grid justify-items-start gap-3">
-                  <h2 class="font-semibold">账号状态</h2>
-                  <Show
-                    when={member().disabled}
-                    fallback={
+                <Show when={assign()}>
+                  <ManageForm action="assign" id={props.id} label="分配角色" secondary>
+                    <RolePicker roles={state().roles} value={member().roleId} />
+                  </ManageForm>
+                </Show>
+                <Show when={reset()}>
+                  <div class="grid min-w-0 gap-3">
+                    <h2 class="font-semibold">重置密码</h2>
+                    <div class="flex items-center gap-2">
                       <ManageDialog
-                        title="停用账号"
-                        trigger="停用账号"
-                        description={`将立即退出 ${member().name} 的所有会话。`}
-                        action="disable"
+                        title="重置密码"
+                        trigger="重置密码"
+                        action="reset"
+                        label="确认重置"
+                        description={`为 ${member().name} 设置新密码。`}
                         id={props.id}
-                        label="确认停用"
                         secondary
-                        confirm="停用后该成员将无法登录"
-                      />
-                    }
-                  >
-                    <ManageForm action="enable" id={props.id} label="启用账号" secondary />
-                  </Show>
-                </div>
+                        confirm="重置后将退出该成员的所有会话"
+                      >
+                        <PasswordField />
+                      </ManageDialog>
+                    </div>
+                  </div>
+                </Show>
+                <Show when={status()}>
+                  <div class="grid justify-items-start gap-3">
+                    <h2 class="font-semibold">账号状态</h2>
+                    <Show
+                      when={member().disabled}
+                      fallback={
+                        <ManageDialog
+                          title="停用账号"
+                          trigger="停用账号"
+                          description={`将立即退出 ${member().name} 的所有会话。`}
+                          action="disable"
+                          id={props.id}
+                          label="确认停用"
+                          secondary
+                          confirm="停用后该成员将无法登录"
+                        />
+                      }
+                    >
+                      <ManageForm action="enable" id={props.id} label="启用账号" secondary />
+                    </Show>
+                  </div>
+                </Show>
               </section>
             </Show>
           </>

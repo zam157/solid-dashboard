@@ -10,7 +10,7 @@ import { Input } from '@ui-sdk/solid/input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { createSignal, For, Show } from 'solid-js'
 import { densities, type Views } from './views'
-import TableCheck from './TableCheck'
+import TableCheck from '../Checkbox'
 
 export default function ViewSettings(props: {
   view: Views
