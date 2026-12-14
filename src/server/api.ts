@@ -4,7 +4,8 @@ import { listDevices } from './profile'
 import { record } from './audit'
 import { RequestError } from './permissions'
 import { usersPage, rolesPage, auditPage, memberNames, findMember } from './tables'
-import { identify, passwordOf, update, workspace } from './db'
+import { FormError, parseForm, schemas } from '../lib/forms'
+import { identify, update, workspace } from './db'
 import type { Database } from './database'
 
 function json(body: unknown, status = 200) {
@@ -26,19 +27,20 @@ async function authenticate(
   const headers = new Headers(request.headers)
   headers.delete('content-length')
   headers.set('content-type', 'application/json')
-  const body =
-    endpoint === 'sign-in/email'
-      ? {
-          email: textField(form, 'email').trim(),
-          password: textField(form, 'password'),
-        }
-      : endpoint === 'change-password'
-        ? {
-            currentPassword: textField(form, 'currentPassword'),
-            newPassword: passwordOf(form),
-            revokeOtherSessions: true,
-          }
-        : {}
+  let body: Record<string, string | boolean> = {}
+  let invalidLogin: FormError | undefined
+  if (endpoint === 'sign-in/email') {
+    try {
+      body = parseForm(schemas.login, form)
+    } catch (error) {
+      if (!(error instanceof FormError)) throw error
+      // Route malformed attempts through Better Auth's rate limiter without credentials.
+      invalidLogin = error
+    }
+  } else if (endpoint === 'change-password') {
+    const { currentPassword, password } = parseForm(schemas.password, form)
+    body = { currentPassword, newPassword: password, revokeOtherSessions: true }
+  }
   const response = await data.auth.handler(
     new Request(new URL('/api/auth/' + endpoint, data.origin), {
       method: 'POST',
@@ -48,6 +50,7 @@ async function authenticate(
   )
   if (!response.ok) {
     if (response.status === 429) throw new RequestError('尝试次数过多，请稍后再试', 429)
+    if (invalidLogin) throw invalidLogin
     throw new RequestError(
       endpoint === 'sign-in/email'
         ? '邮箱或密码错误，或账号已停用'
@@ -112,8 +115,6 @@ export async function handleApi(data: Database, request: Request) {
           return csv.response
         }
         if (path === '/api/password') {
-          if (form.has('confirmPassword') && form.get('confirmPassword') !== form.get('password'))
-            throw new RequestError('两次输入的新密码不一致')
           const { result } = await authenticate(data, request, 'change-password', form)
           success = true
           return result
@@ -155,9 +156,16 @@ export async function handleApi(data: Database, request: Request) {
     if (path === '/api/audit') return json(await auditPage(data, actor, query))
     return json(null, 404)
   } catch (error) {
+    if (error instanceof FormError) return json({ error: error.message, fields: error.fields }, 400)
     if (error instanceof RequestError) return json({ error: error.message }, error.status)
-    if (error instanceof APIError)
+    if (error instanceof APIError) {
+      const code = error.body?.code
+      if (code === 'USER_ALREADY_EXISTS' || code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') {
+        const message = '该邮箱已被使用'
+        return json({ error: message, fields: { email: message } }, 400)
+      }
       return json({ error: '操作失败，请检查邮箱是否有效或已被使用' }, 400)
+    }
     console.error('Dashboard request failed', error instanceof Error ? error.name : 'Unknown error')
     return json({ error: '服务暂时不可用，请稍后重试' }, 500)
   }

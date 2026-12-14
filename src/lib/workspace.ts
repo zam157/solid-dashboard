@@ -1,3 +1,4 @@
+import { FormError } from './forms'
 import { createContext, createSignal, createEffect, useContext } from 'solid-js'
 import { PageContext } from './drafts'
 import type { Workspace } from './access'
@@ -22,6 +23,7 @@ export async function submit(url: string, fields: FormData) {
     throw new Error('账号或权限已变更，请重新登录')
   }
   const value = await response.json()
+  if (!response.ok && value?.fields) throw new FormError(value.fields)
   if (!response.ok) throw new Error(value?.error || '请求失败，请重试')
   return value
 }

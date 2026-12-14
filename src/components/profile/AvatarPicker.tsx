@@ -1,15 +1,19 @@
 import { Radio, RadioGroup } from '@ui-sdk/solid/radio'
-import { For, useContext } from 'solid-js'
+import { For, Show, useContext } from 'solid-js'
 import { avatars, isAvatar, type AvatarKey } from '../../lib/profile'
 import { FormChanged } from '../../lib/drafts'
+import { FieldFeedback } from '../account-form/useForm'
 import MemberAvatar from '../member/MemberAvatar'
 import './profile.css'
 
 export default function AvatarPicker(props: { name: string; image?: string | null }) {
+  const feedback = useContext(FieldFeedback)
   const changed = useContext(FormChanged)
   return (
     <fieldset class="grid min-w-0 gap-2">
-      <legend class="field-label mb-2">头像</legend>
+      <legend class="field-label mb-2" data-invalid={feedback('avatar') ? '' : undefined}>
+        头像
+      </legend>
       <RadioGroup
         name="avatar"
         aria-label="预设头像"
@@ -30,6 +34,11 @@ export default function AvatarPicker(props: { name: string; image?: string | nul
           )}
         </For>
       </RadioGroup>
+      <Show when={feedback('avatar')}>
+        <p class="field-error" role="alert">
+          {feedback('avatar')}
+        </p>
+      </Show>
     </fieldset>
   )
 }

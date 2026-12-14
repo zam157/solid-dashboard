@@ -1,6 +1,7 @@
 import { createAgent } from '@ui-sdk/solid/agent'
-import { cleanup, render, screen } from '@solidjs/testing-library'
+import { cleanup, render, screen, fireEvent } from '@solidjs/testing-library'
 import { afterEach, expect, it, vi } from 'vitest'
+import { schemas, FormError } from '../../lib/forms'
 import { CheckField, SubmitForm, TextField } from './AccountForm'
 
 afterEach(cleanup)
@@ -48,4 +49,54 @@ it('guards duplicate submits before the DOM updates and lets users retry after a
   form.requestSubmit()
   expect(await screen.findByRole('status')).toHaveTextContent('已保存')
   expect(save).toHaveBeenCalledTimes(2)
+})
+
+it('shows all field errors, focuses the first one and accepts corrected values', async () => {
+  const save = vi.fn(async () => {})
+  render(() => (
+    <SubmitForm schema={schemas.login} path="/api/login" label="登录" onSave={save}>
+      <TextField name="email" label="邮箱" type="email" />
+      <TextField name="password" label="密码" type="password" />
+    </SubmitForm>
+  ))
+  const email = screen.getByLabelText('邮箱')
+  const password = screen.getByLabelText('密码')
+  const submit = screen.getByRole('button', { name: '登录' })
+  fireEvent.input(email, { target: { value: 'bad' } })
+  fireEvent.input(password, { target: { value: 'tiny' } })
+  submit.click()
+  expect(await screen.findByText('请输入有效的邮箱地址')).toBeVisible()
+  expect(screen.getByText('密码至少 12 个字符')).toBeVisible()
+  expect(email).toHaveFocus()
+  expect(email).toHaveAttribute('aria-invalid', 'true')
+  expect(email).toHaveAccessibleDescription('请输入有效的邮箱地址')
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.input(email, { target: { value: 'user@example.com' } })
+  await vi.waitFor(() => expect(screen.queryByText('请输入有效的邮箱地址')).toBeNull())
+  expect(password).toHaveValue('tiny')
+  fireEvent.input(password, { target: { value: 'long-enough-password' } })
+  await vi.waitFor(() => expect(screen.queryByText('密码至少 12 个字符')).toBeNull())
+  submit.click()
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+})
+
+it('keeps the draft on a server-side field error and allows retry', async () => {
+  const save = vi
+    .fn(async () => {})
+    .mockRejectedValueOnce(new FormError({ name: '角色名称已存在' }))
+  render(() => (
+    <SubmitForm schema={schemas.role} path="/api/manage" label="保存角色" onSave={save}>
+      <TextField name="name" label="角色名称" value="管理员" />
+    </SubmitForm>
+  ))
+  const button = screen.getByRole('button', { name: '保存角色' })
+  button.click()
+  expect(await screen.findByText('角色名称已存在')).toBeVisible()
+  const name = screen.getByLabelText('角色名称')
+  expect(name).toHaveFocus()
+  expect(name).toHaveValue('管理员')
+  fireEvent.input(name, { target: { value: '编辑' } })
+  await vi.waitFor(() => expect(screen.queryByText('角色名称已存在')).toBeNull())
+  button.click()
+  expect(await screen.findByText('已保存')).toBeVisible()
 })

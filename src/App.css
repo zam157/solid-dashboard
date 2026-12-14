@@ -353,6 +353,15 @@ a[download] {
   font-size: 0.875rem;
 }
 
+.field-label[data-invalid] {
+  color: var(--destructive);
+}
+
+.field-control[data-invalid]:focus {
+  outline: 3px solid color-mix(in srgb, var(--destructive) 30%, transparent);
+  outline-offset: 0;
+}
+
 .field-control[data-invalid] {
   border-color: var(--destructive);
 }

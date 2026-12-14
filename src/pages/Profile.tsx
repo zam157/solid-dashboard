@@ -1,3 +1,4 @@
+import { schemas } from '../lib/forms'
 import { DashboardPanel, PageHeader } from '../components/dashboard/Dashboard'
 import {
   ManageForm,
@@ -38,7 +39,7 @@ export default function Profile() {
         </DashboardPanel>
         <DashboardPanel title="修改密码">
           <div class="p-4 lg:p-5">
-            <SubmitForm path="/api/password" label="修改密码" secondary>
+            <SubmitForm schema={schemas.password} path="/api/password" label="修改密码" secondary>
               <input type="hidden" name="scope" value={actor().scope} />
               <TextField
                 label="当前密码"

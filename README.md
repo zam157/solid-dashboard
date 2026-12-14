@@ -76,6 +76,8 @@ pnpm dev
 
 [账户表单](src/components/account-form/AccountForm.tsx)中，`SubmitForm` 负责提交状态、失败重试和防重复提交，`ManageForm` 附加会话范围与业务操作，`ManageDialog` 提供弹窗。停用账号、重置密码需确认。服务端仍会校验所有字段和权限。
 
+登录、成员、角色、个人资料和密码表单共用 [Valibot 规则](src/lib/forms.ts)。[useForm](src/components/account-form/useForm.ts) 在提交时检查输入、聚焦首个错误字段，失败后随输入重新校验。服务端重新解析原始表单并执行权限和唯一性检查。字段错误通过 HTTP 400 的 `fields` 返回，内容只包含字段名和提示，不回传原始输入。修改密码需要提交 `currentPassword`、`password` 和 `confirmPassword`。
+
 审计页面按北京时间展示。审计表保存操作者的 ID 和姓名、时间、操作名称、对象和结果。登录失败显示「未登录」，不保存尝试使用的邮箱、密码、会话令牌或原始表单。登录、退出、改密、个人资料修改、会话撤销及成员和角色变更会记录结果。日志保存在同一个数据库中，尚未自动清理或外部归档。应按实际留存要求管理数据和备份。
 
 ## 工作区标签页

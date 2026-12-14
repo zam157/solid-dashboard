@@ -8,12 +8,14 @@ import {
 } from '@ui-sdk/solid/dialog'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
 import { Button } from '@ui-sdk/solid/button'
-import { Field, FieldLabel } from '@ui-sdk/solid/field'
+import { Field, FieldLabel, FieldError } from '@ui-sdk/solid/field'
 import { Input } from '@ui-sdk/solid/input'
 import { createSignal, Show, onSettled, useContext, type ParentProps } from 'solid-js'
 import { FormChanged, useFormDraft } from '../../lib/drafts'
 import { createDiscardDialog } from '../workspace/DiscardDialog'
 import { submit, switchSession, useWorkspace } from '../../lib/workspace'
+import { schemas, FormError, type FormSchema } from '../../lib/forms'
+import { FieldFeedback, useForm } from './useForm'
 
 export function TextField(props: {
   name: string
@@ -24,8 +26,10 @@ export function TextField(props: {
   optional?: boolean
   max?: number
 }) {
+  const feedback = useContext(FieldFeedback)
+  const message = () => feedback(props.name)
   return (
-    <Field class="grid min-w-0 gap-1.5" name={props.name}>
+    <Field class="grid min-w-0 gap-2" name={props.name} invalid={message() ? true : undefined}>
       <FieldLabel class="field-label">{props.label}</FieldLabel>
       <Input
         class="field-control"
@@ -34,8 +38,13 @@ export function TextField(props: {
         required={!props.optional}
         autocomplete={props.autocomplete}
         maxlength={props.max ?? 80}
-        minlength={props.type === 'password' ? 12 : undefined}
+        minlength={props.type === 'password' && props.name !== 'currentPassword' ? 12 : undefined}
       />
+      <Show when={message()}>
+        <FieldError match class="field-error" role="alert">
+          {message()}
+        </FieldError>
+      </Show>
     </Field>
   )
 }
@@ -54,6 +63,7 @@ export function PasswordField() {
 
 export function SubmitForm(
   props: ParentProps<{
+    schema?: FormSchema
     path: string
     label: string
     onSave?: (form: FormData) => Promise<void>
@@ -64,6 +74,7 @@ export function SubmitForm(
     dialog?: boolean
   }>,
 ) {
+  const validation = useForm(() => props.schema)
   const draft = useFormDraft((value) => props.onDirty?.(value))
   let submitting = false
   const [pending, setPending] = createSignal(false)
@@ -75,24 +86,32 @@ export function SubmitForm(
       class="grid gap-3"
       method="post"
       action={props.path}
-      onInput={() => {
+      novalidate={!!props.schema}
+      onInput={(event) => {
+        validation.update(event.currentTarget)
+        setError('')
         setSaved(false)
         draft.update()
       }}
-      onChange={draft.update}
+      onChange={(event) => {
+        validation.update(event.currentTarget)
+        draft.update()
+      }}
       onSubmit={async (event) => {
         event.preventDefault()
         if (submitting) return
+        const form = event.currentTarget
+        const fields = new FormData(form)
+        setError('')
+        setSaved(false)
+        if (!validation.attempt(form, fields)) return
+        if (props.schema && !form.reportValidity()) return
         const submitted = draft.start()
         let savedValues: string | undefined
         submitting = true
         props.onPending?.(true)
-        const form = event.currentTarget
         setPending(true)
-        setError('')
-        setSaved(false)
         try {
-          const fields = new FormData(form)
           if (!props.onSave) {
             await submit(props.path, fields)
             return switchSession()
@@ -103,7 +122,8 @@ export function SubmitForm(
           savedValues = submitted
           setSaved(true)
         } catch (error) {
-          setError(error instanceof Error ? error.message : '操作失败，请重试')
+          if (error instanceof FormError) validation.show(form, error.fields)
+          else setError(error instanceof Error ? error.message : '操作失败，请重试')
         } finally {
           draft.finish(savedValues)
           submitting = false
@@ -120,11 +140,11 @@ export function SubmitForm(
           })
         }
       >
-        {props.children}
+        <FieldFeedback value={validation.feedback}>{props.children}</FieldFeedback>
       </FormChanged>
-      <Show when={error()}>
+      <Show when={error() || validation.feedback('form')}>
         <p class="field-error" role="alert">
-          {error()}
+          {error() || validation.feedback('form')}
         </p>
       </Show>
       <div class={['flex items-center gap-3', { 'justify-end mt-2': props.dialog }]}>
@@ -176,11 +196,25 @@ type ManageProps = ParentProps<{
   onDirty?: (value: boolean) => void
 }>
 
+function manageSchema(action: ManageProps['action'], id?: string) {
+  switch (action) {
+    case 'role':
+      return id ? schemas.updateRole : schemas.role
+    case 'create':
+    case 'edit':
+    case 'assign':
+    case 'profile':
+    case 'reset':
+      return schemas[action]
+  }
+}
+
 export function ManageForm(props: ManageProps) {
   const { state, save } = useWorkspace()
   return (
     <SubmitForm
       path="/api/manage"
+      schema={manageSchema(props.action, props.id)}
       secondary={props.secondary}
       dialog={!!props.onPending}
       onPending={props.onPending}

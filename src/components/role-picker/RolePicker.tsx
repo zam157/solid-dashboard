@@ -1,4 +1,4 @@
-import { Field, FieldControl, FieldLabel } from '@ui-sdk/solid/field'
+import { Field, FieldControl, FieldLabel, FieldError } from '@ui-sdk/solid/field'
 import {
   Select,
   SelectContent,
@@ -9,6 +9,7 @@ import {
 } from '@ui-sdk/solid/select'
 import { For, Show, createMemo, createSignal, useContext, onSettled } from 'solid-js'
 
+import { FieldFeedback } from '../account-form/useForm'
 import { FormChanged } from '../../lib/drafts'
 
 interface Role {
@@ -17,6 +18,7 @@ interface Role {
 }
 
 export default function RolePicker(props: { roles: Role[]; value?: string }) {
+  const feedback = useContext(FieldFeedback)
   const changed = useContext(FormChanged)
   const items = createMemo(() => props.roles.map((role) => ({ value: role.id, label: role.name })))
   const [initialValue, setInitialValue] = createSignal<string>()
@@ -55,7 +57,7 @@ export default function RolePicker(props: { roles: Role[]; value?: string }) {
         </Field>
       }
     >
-      <Field class="grid gap-2">
+      <Field class="grid gap-2" invalid={feedback('role') ? true : undefined}>
         <FieldLabel class="field-label">角色</FieldLabel>
         <Select
           onValueChange={changed}
@@ -81,6 +83,11 @@ export default function RolePicker(props: { roles: Role[]; value?: string }) {
             </For>
           </SelectContent>
         </Select>
+        <Show when={feedback('role')}>
+          <FieldError match class="field-error" role="alert">
+            {feedback('role')}
+          </FieldError>
+        </Show>
       </Field>
     </Show>
   )

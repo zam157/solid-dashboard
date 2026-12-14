@@ -1,3 +1,4 @@
+import { schemas } from '../lib/forms'
 import { Title } from '@solidjs/meta'
 import { env } from 'virtual:solid-env/client'
 import { SubmitForm, TextField } from '../components/account-form/AccountForm'
@@ -18,7 +19,7 @@ export default function Login() {
             <h1 class="text-xl font-semibold">登录工作区</h1>
             <p class="muted mt-1 text-sm">使用管理员分配的邮箱和密码登录。</p>
           </div>
-          <SubmitForm path="/api/login" label="登录" wide>
+          <SubmitForm schema={schemas.login} path="/api/login" label="登录" wide>
             <TextField name="email" type="email" autocomplete="username" label="邮箱" max={254} />
             <TextField
               name="password"

@@ -179,7 +179,12 @@ it('enforces custom grants on every request and rejects stale drafts', async () 
 it('requires the current password and rotates the session after a password change', async () => {
   const admin = await login()
   const changed = randomUUID()
-  const fields = { scope: admin.scope, currentPassword: 'not-the-password', password: changed }
+  const fields = {
+    scope: admin.scope,
+    currentPassword: 'not-the-password',
+    password: changed,
+    confirmPassword: changed,
+  }
   expect((await call('password', admin.cookie, fields)).ok).toBe(false)
   const mismatch = await call('password', admin.cookie, {
     ...fields,
@@ -614,4 +619,56 @@ it('permits audit access independently of user and role lists', async () => {
   expect((await call('audit', client.cookie)).status).toBe(200)
   expect((await call('users', client.cookie)).status).toBe(403)
   expect((await call('roles', client.cookie)).status).toBe(403)
+})
+
+it('validates posted fields even without a browser and never echoes credentials', async () => {
+  const admin = await login()
+  const invalid = await admin.manage({
+    action: 'create',
+    name: '   ',
+    email: 'bad',
+    password: 'sensitive',
+  })
+  expect(invalid.status).toBe(400)
+  const result = await invalid.json()
+  expect(result.fields).toEqual({
+    name: '请输入姓名',
+    email: '请输入有效的邮箱地址',
+    password: '密码至少 12 个字符',
+  })
+  expect(JSON.stringify(result)).not.toContain('sensitive')
+  expect(await data.db.select().from(user)).toHaveLength(1)
+  const taken = await admin.manage({ action: 'create', name: 'Other', email, password })
+  expect(await taken.json()).toMatchObject({ fields: { email: '该邮箱已被使用' } })
+  const duplicate = await admin.manage({ action: 'role', name: ' 管理员 ' })
+  expect(await duplicate.json()).toMatchObject({ fields: { name: '角色名称已存在' } })
+  const profile = await admin.manage({
+    action: 'profile',
+    name: 'Test',
+    avatar: 'unknown',
+    title: 'x'.repeat(121),
+  })
+  expect(await profile.json()).toMatchObject({
+    fields: { avatar: '请选择预设头像', title: '简介最多 120 个字符' },
+  })
+  const next = randomUUID()
+  for (const confirmPassword of ['', password]) {
+    const response = await call('password', admin.cookie, {
+      scope: admin.scope,
+      currentPassword: password,
+      password: next,
+      confirmPassword,
+    })
+    expect(response.status).toBe(400)
+    const body = await response.json()
+    expect(body.fields.confirmPassword).toBeTruthy()
+    expect(JSON.stringify(body)).not.toContain(next)
+  }
+  const missing = await call('password', admin.cookie, {
+    scope: admin.scope,
+    currentPassword: password,
+    password: next,
+  })
+  expect(await missing.json()).toMatchObject({ fields: { confirmPassword: '请再次输入新密码' } })
+  await login()
 })

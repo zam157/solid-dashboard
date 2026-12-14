@@ -1,4 +1,5 @@
 import { and, count, eq, sql } from 'drizzle-orm'
+import { schemas, parseForm, FormError } from '../lib/forms'
 import { isAvatar } from '../lib/profile'
 import { changeMemberStatus } from './memberActions'
 import { revokeDevice } from './profile'
@@ -23,14 +24,6 @@ function field(form: FormData, key: string, max = 80, optional = false) {
   const text = typeof value === 'string' ? value.trim() : ''
   if ((!optional && !text) || text.length > max) throw new RequestError('请检查必填项和输入长度')
   return text
-}
-
-export function passwordOf(form: FormData) {
-  const password = form.get('password')
-  if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
-    throw new RequestError('密码须为 12 至 128 个字符')
-  }
-  return password
 }
 
 export async function identify(data: Database, headers: Headers): Promise<Principal | null> {
@@ -103,10 +96,12 @@ async function saveRole(data: Database, actor: Principal, form: FormData) {
   if (id && (!existing || existing.builtin)) throw new RequestError('无法修改内置或不存在的角色')
   if (existing && (existing.id === actor.role.id || !canDelegate(actor, existing)))
     throw new RequestError('不能修改本人或权限超出范围的角色', 403)
-  const name = existing && !form.has('name') ? existing.name : field(form, 'name', 32)
+  const name = existing
+    ? (parseForm(schemas.updateRole, form).name ?? existing.name)
+    : parseForm(schemas.role, form).name
   if (existing && name !== existing.name && !rename)
     throw new RequestError('没有修改角色名称的权限', 403)
-  if (builtins.some((role) => role.name === name)) throw new RequestError('角色名称已存在')
+  if (builtins.some((role) => role.name === name)) throw new FormError({ name: '角色名称已存在' })
   const submitted = form.getAll('permissions')
   if (submitted.length && !assign) throw new RequestError('无权为角色分配权限', 403)
   const permissions = assign
@@ -137,16 +132,16 @@ async function saveRole(data: Database, actor: Principal, form: FormData) {
       'code' in error.cause &&
       error.cause.code === '23505'
     )
-      throw new RequestError('角色名称已存在')
+      throw new FormError({ name: '角色名称已存在' })
     throw error
   }
   return roleId
 }
 
-async function roleFrom(data: Database, actor: Principal, form: FormData) {
+async function roleFrom(data: Database, actor: Principal, id: string) {
   requireAccess(actor, 'users.assignRole')
-  const role = await findRole(data, field(form, 'role'))
-  if (!role) throw new RequestError('请选择有效角色')
+  const role = await findRole(data, id)
+  if (!role) throw new FormError({ role: '请选择有效角色' })
   if (!canDelegate(actor, role)) throw new RequestError('不能分配该角色', 403)
   return role.id
 }
@@ -163,13 +158,12 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   if (action === 'profile') {
     if (form.get('id') || form.has('role') || form.has('email'))
       throw new RequestError('只能修改本人的姓名、简介和头像', 403)
-    const avatar = field(form, 'avatar')
-    if (!isAvatar(avatar)) throw new RequestError('请选择预设头像')
+    const { avatar, name, title } = parseForm(schemas.profile, form)
     await db
       .update(user)
       .set({
-        name: field(form, 'name'),
-        title: field(form, 'title', 120, true),
+        name,
+        title,
         image: avatar === 'initials' ? null : avatar,
         updatedAt: new Date(),
       })
@@ -183,13 +177,10 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   if (action === 'role') return saveRole(data, actor, form)
   if (action === 'create') {
     requireAccess(actor, 'users.create')
-    const email = field(form, 'email', 254).toLowerCase()
-    const name = field(form, 'name')
-    const password = passwordOf(form)
-    const role =
-      form.has('role') && form.get('role') !== 'user' ? await roleFrom(data, actor, form) : 'user'
+    const { email, name, password, title, role: requested } = parseForm(schemas.create, form)
+    const role = requested === 'user' ? 'user' : await roleFrom(data, actor, requested)
     const result = await auth.api.createUser({
-      body: { email, name, password, data: { role, title: field(form, 'title', 120, true) } },
+      body: { email, name, password, data: { role, title } },
     })
     return result.user.id
   }
@@ -200,12 +191,14 @@ export async function update(data: Database, actor: Principal, headers: Headers,
     if (action === 'edit' && !canEdit(actor, target))
       throw new RequestError('没有修改该成员的权限', 403)
     const changes: Partial<Pick<typeof user.$inferInsert, 'role' | 'name' | 'title'>> = {}
-    if (action === 'edit') {
-      changes.name = field(form, 'name')
-      changes.title = field(form, 'title', 120, true)
+    const input =
+      action === 'edit' ? parseForm(schemas.edit, form) : parseForm(schemas.assign, form)
+    if ('name' in input) {
+      changes.name = input.name
+      changes.title = input.title
     }
-    if (action === 'assign' || form.has('role')) {
-      const role = await roleFrom(data, actor, form)
+    if (input.role) {
+      const role = await roleFrom(data, actor, input.role)
       if (actor.id === userId) throw new RequestError('不能修改自己的角色')
       await checkTargetRole(data, actor, target.roleId)
       changes.role = role
@@ -222,7 +215,7 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   requireAccess(actor, 'users.resetPassword')
   if (actor.id === userId) throw new RequestError('不能对当前账号执行此操作')
   await checkTargetRole(data, actor, target.roleId)
-  const hash = await (await auth.$context).password.hash(passwordOf(form))
+  const hash = await (await auth.$context).password.hash(parseForm(schemas.reset, form).password)
   await db.transaction(async (tx) => {
     const [current] = await tx
       .select({ role: user.role })
