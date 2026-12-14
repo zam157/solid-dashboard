@@ -227,3 +227,32 @@ it('reorders with the keyboard without switching tabs or crossing fixed boundari
   shift('ArrowRight')
   await vi.waitFor(() => expect(order()).toEqual(['概览', 'grace', 'ada']))
 })
+
+it('closes ordinary tabs with the middle button and respects pinned tabs and drafts', async () => {
+  stubPopover()
+  const history = setup()
+  const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'ada' })
+  const middleClick = (element: Element) => {
+    for (const type of ['mousedown', 'auxclick']) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 1 })
+      element.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+    }
+  }
+  history.set({ value: '/grace' })
+  await screen.findByRole('textbox', { name: 'grace' })
+  const ada = screen.getByRole('tab', { name: 'ada' })
+  middleClick(screen.getByRole('tab', { name: '概览' }))
+  middleClick(ada)
+  await vi.waitFor(() => expect(field).not.toBeInTheDocument())
+  expect(history.get()).toBe('/grace')
+  const grace = screen.getByRole<HTMLInputElement>('textbox', { name: 'grace' })
+  grace.value = 'draft'
+  grace.dispatchEvent(new Event('input', { bubbles: true }))
+  const marker = await screen.findByRole('img', { name: '未保存' })
+  middleClick(marker)
+  const discard = await screen.findByRole('button', { name: '放弃修改' })
+  discard.click()
+  expect(await screen.findByText('首页内容')).toBeVisible()
+  expect(history.get()).toBe('/')
+})

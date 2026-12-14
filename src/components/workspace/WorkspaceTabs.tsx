@@ -120,6 +120,15 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
               <DropdownMenu>
                 <MenuContextTrigger
                   data-tab-path={tab().path}
+                  onMouseDown={(event) => {
+                    // Prevent middle-button autoscroll before auxclick.
+                    if (event.button === 1) event.preventDefault()
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button !== 1) return
+                    event.preventDefault()
+                    void run(tab(), 'close')
+                  }}
                   data-drop-target={reorder.target() === tab().path ? '' : undefined}
                   class="workspace-item relative flex items-center rounded-md"
                 >
