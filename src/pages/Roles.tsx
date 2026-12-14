@@ -14,7 +14,7 @@ function RoleEditor(props: { role?: Role }) {
       title={props.role ? '编辑角色' : '新增角色'}
       label="保存角色"
       id={props.role?.id}
-      description="所有成员均可查看概览。编辑成员资料会同时授予查看成员权限。"
+      description="所有成员均可查看概览。编辑或导出成员会同时授予查看成员权限。"
     >
       <TextField name="name" label="角色名称" max={32} value={props.role?.name} />
       <fieldset class="grid gap-2">
@@ -61,6 +61,7 @@ export default function Roles() {
             ),
           },
           {
+            id: 'permissions',
             label: '权限范围',
             cell: (role) => (
               <span class="muted inline-block min-w-40">
@@ -71,6 +72,7 @@ export default function Roles() {
             ),
           },
           {
+            id: 'actions',
             label: '操作',
             cell: (role) => (
               <div class="flex items-center justify-end gap-2 whitespace-nowrap">

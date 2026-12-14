@@ -1,0 +1,21 @@
+.field-control.view-width {
+  width: 6rem;
+  height: 2rem;
+}
+
+.business-table[data-density='compact'] :is(th, td) {
+  padding-block: 0.3rem;
+}
+.business-table[data-density='relaxed'] :is(th, td) {
+  padding-block: 1rem;
+}
+.business-table tr[data-selected] {
+  background: var(--muted);
+}
+.business-table[data-sized] {
+  table-layout: fixed;
+}
+.business-table[data-sized] :is(th, td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

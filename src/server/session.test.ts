@@ -409,3 +409,113 @@ it('lists only personal devices and revokes a different session without exposing
   expect((await call('devices', second.cookie)).status).toBe(401)
   expect(await (await call('devices', first.cookie)).json()).toHaveLength(1)
 })
+
+function memberRequest(
+  client: Awaited<ReturnType<typeof login>>,
+  action: string,
+  ids: string[],
+  params: Record<string, string> = {},
+) {
+  const body = new URLSearchParams({ scope: client.scope, action, ...params })
+  for (const id of ids) body.append('memberId', id)
+  return handleApi(
+    data,
+    new Request(origin + (action === 'export' ? '/api/export' : '/api/manage'), {
+      method: 'POST',
+      headers: { origin, cookie: client.cookie },
+      body,
+    }),
+  )
+}
+
+it('checks every member before a batch, revokes sessions and audits each changed account', async () => {
+  const admin = await login()
+  const address = 'reader@example.com'
+  await admin.manage({ action: 'create', name: 'Reader', email: address, password, role: 'user' })
+  const reader = await login(address)
+  const other = randomUUID()
+  await data.db.insert(user).values({ id: other, name: 'Other', email: 'other@example.com' })
+  const accounts = await data.db.select().from(user)
+  const self = accounts.find((row) => row.email === email)!.id
+  const ids = [accounts.find((row) => row.email === address)!.id, other]
+  expect((await memberRequest(reader, 'bulkDisable', [other])).status).toBe(403)
+  expect((await memberRequest(reader, 'export', [], { range: 'filtered' })).status).toBe(403)
+  for (const invalid of [self, other, 'missing']) {
+    expect((await memberRequest(admin, 'bulkDisable', [...ids, invalid])).status).toBe(400)
+  }
+  expect((await call('users', reader.cookie)).status).toBe(200)
+  expect((await memberRequest(admin, 'bulkDisable', ids)).status).toBe(200)
+  expect((await call('users', reader.cookie)).status).toBe(401)
+  expect((await memberRequest(admin, 'bulkDisable', ids)).status).toBe(400)
+  expect((await memberRequest(admin, 'bulkEnable', ids)).status).toBe(200)
+  expect((await data.db.select().from(user)).every((row) => !row.banned)).toBe(true)
+  const events = await data.db.select().from(audit)
+  for (const action of ['批量停用', '批量启用']) {
+    const changes = events.filter((row) => row.success && row.action === action)
+    expect(changes).toHaveLength(2)
+    for (const id of ids) expect(changes.some((row) => row.target.includes(id))).toBe(true)
+  }
+})
+
+it('exports matching members across pages or just selected rows and escapes formula cells', async () => {
+  const admin = await login()
+  const rows = Array.from({ length: 13 }, (_, i) => ({
+    id: randomUUID(),
+    name: 'Member' + String(i).padStart(2, '0'),
+    email: i + '@example.com',
+    banned: i === 12,
+    title: ' =SUM("1",2)',
+  }))
+  await data.db.insert(user).values(rows)
+  const fields = {
+    range: 'filtered',
+    q: 'member',
+    filter: 'active',
+    sort: 'name',
+    direction: 'desc',
+  }
+  const csv = await memberRequest(admin, 'export', [], fields)
+  expect(csv.headers.get('content-type')).toContain('text/csv')
+  const lines = (await csv.text()).split('\r\n')
+  expect(lines).toHaveLength(13)
+  expect(lines[1]).toContain('Member11')
+  expect(lines[12]).toContain('Member00')
+  expect(lines[1]).toContain(`"' =SUM(""1"",2)"`)
+  const selected = { ...fields, range: 'selected' }
+  const one = await memberRequest(admin, 'export', [rows[3].id], selected)
+  expect((await one.text()).split('\r\n')).toEqual([lines[0], lines[9]])
+  expect((await memberRequest(admin, 'export', [rows[12].id], selected)).status).toBe(400)
+  expect(
+    (
+      await memberRequest(
+        admin,
+        'export',
+        rows.map((row) => row.id),
+        selected,
+      )
+    ).status,
+  ).toBe(400)
+  expect((await memberRequest(admin, 'export', [], { ...fields, scope: 'old' })).status).toBe(409)
+  expect((await memberRequest(admin, 'export', [], { ...fields, filter: 'invalid' })).status).toBe(
+    400,
+  )
+  expect(await data.db.select().from(audit)).toContainEqual(
+    expect.objectContaining({ action: '导出成员', success: true, target: '成员 · 12 条' }),
+  )
+})
+
+it('grants CSV access with read access but without account management', async () => {
+  const admin = await login()
+  const created = await (
+    await admin.manage({ action: 'role', name: 'Exporter', permissions: 'users.export' })
+  ).json()
+  const role = created.roles.at(-1).id
+  const address = 'exporter@example.com'
+  await admin.manage({ action: 'create', name: 'Exporter', email: address, password, role })
+  const exporter = await login(address)
+  expect((await call('users', exporter.cookie)).status).toBe(200)
+  expect((await memberRequest(exporter, 'export', [], { range: 'filtered' })).status).toBe(200)
+  expect((await memberRequest(exporter, 'bulkDisable', ['someone'])).status).toBe(403)
+  await admin.manage({ action: 'role', id: role, name: 'Exporter', permissions: 'users.read' })
+  expect((await memberRequest(exporter, 'export', [], { range: 'filtered' })).status).toBe(409)
+})

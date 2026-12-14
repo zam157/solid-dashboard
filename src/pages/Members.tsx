@@ -1,6 +1,7 @@
 import { Show } from 'solid-js'
 import { ManageDialog, PasswordField, TextField } from '../components/account-form/AccountForm'
 import DataTable from '../components/data-table/DataTable'
+import MemberActions from '../components/member/MemberActions'
 import MemberAvatar from '../components/member/MemberAvatar'
 import RolePicker from '../components/role-picker/RolePicker'
 import { can } from '../lib/access'
@@ -13,6 +14,11 @@ export default function Members() {
     <DataTable
       table="users"
       label="成员"
+      selection={
+        can(state().actor, 'users.manage') || can(state().actor, 'users.export')
+          ? (selection) => <MemberActions selection={selection} />
+          : undefined
+      }
       placeholder="搜索姓名、邮箱、简介或角色"
       filters={{ all: '全部', active: '正常', disabled: '已停用' }}
       columns={[
@@ -52,6 +58,7 @@ export default function Members() {
           ),
         },
         {
+          id: 'actions',
           label: '操作',
           cell: (member) => (
             <a
@@ -69,7 +76,7 @@ export default function Members() {
         <ManageDialog
           trigger="新增成员"
           title="新增成员"
-          description="设置登录信息和初始角色，成员可在概览页修改密码。"
+          description="设置登录信息和初始角色，成员可在个人中心修改密码。"
           action="create"
           label="创建账号"
         >

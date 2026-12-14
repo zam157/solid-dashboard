@@ -2,6 +2,7 @@ import type { Page, Tables } from './tables'
 
 export const grants = {
   'users.read': '查看成员',
+  'users.export': '导出成员',
   'users.edit': '编辑成员资料',
   'roles.read': '查看角色',
 }
@@ -23,6 +24,7 @@ export const builtins: Role[] = [
       'users.read',
       'users.edit',
       'users.manage',
+      'users.export',
       'roles.read',
       'roles.manage',
       'audit.read',

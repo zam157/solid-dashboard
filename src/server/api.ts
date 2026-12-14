@@ -1,4 +1,5 @@
 import { APIError } from 'better-auth/api'
+import { downloadMembers } from './memberActions'
 import { listDevices } from './profile'
 import { record } from './audit'
 import { RequestError } from './permissions'
@@ -79,7 +80,9 @@ export async function handleApi(data: Database, request: Request) {
       )
         return json(null, 415)
       const form = await request.formData()
-      if (!['/api/login', '/api/logout', '/api/password', '/api/manage'].includes(path))
+      if (
+        !['/api/login', '/api/logout', '/api/password', '/api/manage', '/api/export'].includes(path)
+      )
         return json(null, 404)
       const actor = path === '/api/login' ? null : await identify(data, request.headers)
       const operation = path === '/api/manage' ? textField(form, 'action') : path.slice(5)
@@ -102,6 +105,12 @@ export async function handleApi(data: Database, request: Request) {
         }
         if (!actor) return json(null, 401)
         if (form.get('scope') !== actor.scope) throw new RequestError('账号权限已变更，请刷新', 409)
+        if (path === '/api/export') {
+          const csv = await downloadMembers(data, actor, form)
+          target = String(csv.count)
+          success = true
+          return csv.response
+        }
         if (path === '/api/password') {
           if (form.has('confirmPassword') && form.get('confirmPassword') !== form.get('password'))
             throw new RequestError('两次输入的新密码不一致')
@@ -112,7 +121,10 @@ export async function handleApi(data: Database, request: Request) {
         target = (await update(data, actor, request.headers, form)) ?? target
         success = true
       } finally {
-        if (author || path === '/api/login') await record(data, author, operation, target, success)
+        // Successful batches already wrote a separate record per member in the transaction.
+        const audited = success && (operation === 'bulkDisable' || operation === 'bulkEnable')
+        if (!audited && (author || path === '/api/login'))
+          await record(data, author, operation, target, success)
       }
       if (request.headers.get('sec-fetch-mode') === 'navigate')
         return new Response(null, {

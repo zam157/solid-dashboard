@@ -1,5 +1,6 @@
 import { count, eq, sql } from 'drizzle-orm'
 import { isAvatar } from '../lib/profile'
+import { changeMemberStatus } from './memberActions'
 import { revokeDevice } from './profile'
 import { roles, user } from './schema'
 import { createHash, randomUUID } from 'node:crypto'
@@ -100,7 +101,10 @@ async function saveRole(data: Database, actor: Principal, form: FormData) {
   const permissions = (Object.keys(grants) as Grant[]).filter((key) =>
     form.getAll('permissions').includes(key),
   )
-  if (permissions.includes('users.edit') && !permissions.includes('users.read'))
+  if (
+    (permissions.includes('users.edit') || permissions.includes('users.export')) &&
+    !permissions.includes('users.read')
+  )
     permissions.push('users.read')
   const roleId = id || randomUUID()
   try {
@@ -130,6 +134,9 @@ async function roleFrom(data: Database, form: FormData) {
 export async function update(data: Database, actor: Principal, headers: Headers, form: FormData) {
   const action = field(form, 'action')
   const { db, auth } = data
+  if (action === 'bulkEnable' || action === 'bulkDisable') {
+    return changeMemberStatus(data, actor, form, action === 'bulkDisable')
+  }
   if (action === 'profile') {
     if (form.get('id') || form.has('role') || form.has('email'))
       throw new RequestError('只能修改本人的姓名、简介和头像', 403)

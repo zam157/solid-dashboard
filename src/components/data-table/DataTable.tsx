@@ -1,10 +1,14 @@
 import { Button } from '@ui-sdk/solid/button'
 import { Input } from '@ui-sdk/solid/input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
-import { For, Show, createEffect, createSignal } from 'solid-js'
+import { For, Show, createEffect, createSignal, createMemo } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { defaults, type Page, type Tables, type TableName } from '../../lib/tables'
-import { useRead } from '../../lib/workspace'
+import { createViews } from './views'
+import TableCheck from './TableCheck'
+import ViewSettings from './ViewSettings'
+import './table.css'
+import { useRead, useWorkspace } from '../../lib/workspace'
 
 interface TableQuery {
   sort: string
@@ -14,7 +18,20 @@ interface TableQuery {
   q: string
 }
 
+export interface Selection<T> {
+  rows: T[]
+  total: number
+  query: TableQuery
+  disabled: boolean
+  clear: () => void
+}
+
+function rowLabel(row: Tables[TableName]) {
+  return 'name' in row ? row.name : String(row.id)
+}
+
 interface Column<T> {
+  id?: string
   label: string
   sort?: string
   cell: (row: T) => JSX.Element
@@ -26,8 +43,30 @@ export default function DataTable<K extends TableName>(props: {
   placeholder: string
   filters: Record<string, string>
   columns: Column<Tables[K]>[]
+  selection?: (selection: Selection<Tables[K]>) => JSX.Element
   children?: JSX.Element
 }) {
+  const { state } = useWorkspace()
+  const columns = createMemo(() =>
+    props.columns.map((column) => ({ ...column, id: column.id ?? column.sort ?? column.label })),
+  )
+  const view = createViews(
+    () => 'dashboard:table:v1:' + state().actor.id + ':' + props.table,
+    () => columns().map((col) => col.id),
+  )
+  const visible = createMemo(() =>
+    columns().filter((col) => !view.layout().hidden.includes(col.id)),
+  )
+  const minWidth = createMemo(() => {
+    const widths = view.layout().widths
+    if (!visible().some((col) => widths[col.id])) return undefined
+    const total = visible().reduce(
+      (sum, col) => sum + (widths[col.id] ?? 144),
+      props.selection ? 48 : 0,
+    )
+    return total + 'px'
+  })
+  const span = () => visible().length + (props.selection ? 1 : 0)
   const [search, setSearch] = createSignal('')
   const [query, setQuery] = createSignal<TableQuery>(() => ({
     ...defaults[props.table],
@@ -41,9 +80,32 @@ export default function DataTable<K extends TableName>(props: {
     url,
     (state) => state.initial?.[props.table] as Page<Tables[K]> | undefined,
   )
+  const [checked, setChecked] = createSignal<Set<Tables[K]['id']>>(() => {
+    data()
+    return new Set<Tables[K]['id']>()
+  })
+  const clear = () => setChecked(new Set<Tables[K]['id']>())
+  const locked = () => pending() || failed() || search().trim() !== query().q
+  const rows = () => data()?.rows ?? []
+  const selection: Selection<Tables[K]> = {
+    get rows() {
+      return rows().filter((row) => checked().has(row.id))
+    },
+    get total() {
+      return data()?.total ?? 0
+    },
+    get disabled() {
+      return locked()
+    },
+    get query() {
+      return query()
+    },
+    clear,
+  }
   const pages = () => Math.max(1, Math.ceil((data()?.total ?? 0) / (data()?.size ?? 10)))
   const current = () => data()?.page ?? 1
   function change(fields: Partial<TableQuery>) {
+    clear()
     setQuery((previous) => ({ ...previous, page: 1, ...fields }))
   }
   createEffect(
@@ -89,7 +151,9 @@ export default function DataTable<K extends TableName>(props: {
             )}
           </For>
         </SegmentedControl>
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {props.selection?.(selection)}
+          <ViewSettings view={view} columns={columns()} />
           <Button
             class="button button-secondary button-sm"
             onClick={retry}
@@ -107,12 +171,47 @@ export default function DataTable<K extends TableName>(props: {
       <div class="min-w-0 overflow-x-auto rounded-xl border border-border">
         <table
           class="business-table w-full text-left text-sm"
+          data-density={view.layout().density}
+          data-sized={minWidth() ? '' : undefined}
+          style={{ 'min-width': minWidth() }}
           aria-label={props.label}
           aria-busy={pending() ? 'true' : 'false'}
         >
+          <colgroup>
+            <Show when={props.selection}>
+              <col class="w-12" />
+            </Show>
+            <For each={visible()}>
+              {(col) => (
+                <col
+                  style={{
+                    width: view.layout().widths[col.id]
+                      ? view.layout().widths[col.id] + 'px'
+                      : undefined,
+                  }}
+                />
+              )}
+            </For>
+          </colgroup>
           <thead class="bg-muted">
             <tr>
-              <For each={props.columns}>
+              <Show when={props.selection}>
+                <th scope="col">
+                  <TableCheck
+                    label="选择当前页"
+                    disabled={locked() || !rows().length}
+                    checked={
+                      checked().size === 0
+                        ? false
+                        : checked().size === rows().length
+                          ? true
+                          : 'indeterminate'
+                    }
+                    change={(all) => setChecked(new Set(all ? rows().map((row) => row.id) : []))}
+                  />
+                </th>
+              </Show>
+              <For each={visible()}>
                 {(column) => (
                   <th
                     scope="col"
@@ -155,7 +254,7 @@ export default function DataTable<K extends TableName>(props: {
               when={!failed()}
               fallback={
                 <tr>
-                  <td colspan={props.columns.length} class="h-32 text-center">
+                  <td colspan={span()} class="h-32 text-center">
                     <span role="alert">加载失败，请检查网络连接。</span>
                     <Button class="button button-secondary button-sm ml-2" onClick={retry}>
                       重试
@@ -169,7 +268,7 @@ export default function DataTable<K extends TableName>(props: {
                 keyed={(row) => row.id}
                 fallback={
                   <tr>
-                    <td class="muted h-32 text-center" colspan={props.columns.length}>
+                    <td class="muted h-32 text-center" colspan={span()}>
                       <span role="status">
                         {pending() || !data() ? '正在加载…' : '没有符合条件的记录'}
                       </span>
@@ -178,8 +277,23 @@ export default function DataTable<K extends TableName>(props: {
                 }
               >
                 {(row) => (
-                  <tr>
-                    <For each={props.columns}>{(column) => <td>{column.cell(row())}</td>}</For>
+                  <tr data-selected={checked().has(row().id) ? '' : undefined}>
+                    <Show when={props.selection}>
+                      <td>
+                        <TableCheck
+                          label={'选择 ' + rowLabel(row())}
+                          disabled={locked()}
+                          checked={checked().has(row().id)}
+                          change={(selected) => {
+                            const next = new Set(checked())
+                            if (selected) next.add(row().id)
+                            else next.delete(row().id)
+                            setChecked(next)
+                          }}
+                        />
+                      </td>
+                    </Show>
+                    <For each={visible()}>{(column) => <td>{column.cell(row())}</td>}</For>
                   </tr>
                 )}
               </For>

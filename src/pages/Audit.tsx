@@ -45,6 +45,7 @@ export default function Audit() {
             cell: (row) => <span class="whitespace-nowrap">{row.action}</span>,
           },
           {
+            id: 'target',
             label: '对象',
             cell: (row) => (
               <span class="muted inline-block min-w-36" title={row.target}>

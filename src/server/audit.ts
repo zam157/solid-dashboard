@@ -4,6 +4,9 @@ import type { Principal } from '../lib/access'
 import type { Database } from './database'
 
 const actions: Record<string, string> = {
+  bulkEnable: '批量启用',
+  bulkDisable: '批量停用',
+  export: '导出成员',
   login: '登录',
   logout: '退出登录',
   password: '修改密码',
@@ -27,7 +30,9 @@ export async function record(
   const { db } = data
   const action = Object.hasOwn(actions, operation) ? actions[operation] : '未知操作'
   let target = '工作区'
-  if (operation === 'role') {
+  if (operation === 'export') {
+    target = success ? '成员 · ' + targetId + ' 条' : '成员'
+  } else if (operation === 'role') {
     const [role] = await db
       .select({ name: roles.name })
       .from(roles)

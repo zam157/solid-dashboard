@@ -89,11 +89,7 @@ interface Listing<T> {
   fetch: (where: SQL | undefined, order: SQL[], size: number, offset: number) => PromiseLike<T[]>
 }
 
-async function page<T>(
-  actor: Principal,
-  table: Listing<T>,
-  query: URLSearchParams,
-): Promise<Page<T>> {
+function criteria<T>(actor: Principal, table: Listing<T>, query: URLSearchParams) {
   requireAccess(actor, table.permission)
   const initial = defaults[table.name]
   const sort = query.get('sort') ?? initial.sort
@@ -119,49 +115,69 @@ async function page<T>(
       ? or(...table.search.map((column) => sql`strpos(lower(${column}), lower(${term})) > 0`))
       : undefined,
   )
+  const order = direction === 'asc' ? asc : desc
+  return { where, order: [order(table.sorts[sort]), order(table.id)], size, requested }
+}
+
+async function page<T>(
+  actor: Principal,
+  table: Listing<T>,
+  query: URLSearchParams,
+): Promise<Page<T>> {
+  const { where, order, size, requested } = criteria(actor, table, query)
   const total = await table.count(where)
   const current = Math.min(requested, Math.max(1, Math.ceil(total / size)))
-  const order = direction === 'asc' ? asc : desc
-  const rows = await table.fetch(
-    where,
-    [order(table.sorts[sort]), order(table.id)],
-    size,
-    (current - 1) * size,
-  )
+  const rows = await table.fetch(where, order, size, (current - 1) * size)
   return { rows, total, page: current, size }
 }
 
-export function usersPage(data: Database, actor: Principal, query = new URLSearchParams()) {
+function members(data: Database): Listing<Member> {
   const u = userSource(data)
-  return page<Member>(
-    actor,
-    {
-      name: 'users',
-      permission: 'users.read',
-      id: u.id,
-      search: [u.name, u.title, u.email, u.roleName],
-      sorts: {
-        created: u.created,
-        name: sql`lower(${u.name})`,
-        role: u.roleName,
-        status: u.disabled,
-        email: u.email,
-      },
-      filters: { all: undefined, active: eq(u.disabled, false), disabled: eq(u.disabled, true) },
-      count: (where) => data.db.$count(u, where),
-      fetch: async (where, order, size, offset) =>
-        (
-          await data.db
-            .select()
-            .from(u)
-            .where(where)
-            .orderBy(...order)
-            .limit(size)
-            .offset(offset)
-        ).map(member),
+  return {
+    name: 'users',
+    permission: 'users.read',
+    id: u.id,
+    search: [u.name, u.title, u.email, u.roleName],
+    sorts: {
+      created: u.created,
+      name: sql`lower(${u.name})`,
+      role: u.roleName,
+      status: u.disabled,
+      email: u.email,
     },
-    query,
-  )
+    filters: { all: undefined, active: eq(u.disabled, false), disabled: eq(u.disabled, true) },
+    count: (where) => data.db.$count(u, where),
+    fetch: async (where, order, size, offset) =>
+      (
+        await data.db
+          .select()
+          .from(u)
+          .where(where)
+          .orderBy(...order)
+          .limit(size)
+          .offset(offset)
+      ).map(member),
+  }
+}
+
+export function usersPage(data: Database, actor: Principal, query = new URLSearchParams()) {
+  return page(actor, members(data), query)
+}
+
+export async function exportMembers(
+  data: Database,
+  actor: Principal,
+  query: URLSearchParams,
+  ids?: string[],
+) {
+  requireAccess(actor, 'users.export')
+  const table = members(data)
+  const { where, order } = criteria(actor, table, query)
+  const condition = ids ? and(where, inArray(table.id, ids)) : where
+  const rows = await table.fetch(condition, order, 5001, 0)
+  if (rows.length > 5000) throw new RequestError('最多导出 5000 条，请缩小筛选范围')
+  if (ids && rows.length !== ids.length) throw new RequestError('所选成员已变化，请刷新列表')
+  return rows
 }
 
 export function rolesPage(data: Database, actor: Principal, query = new URLSearchParams()) {
