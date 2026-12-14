@@ -123,8 +123,8 @@ export default function DataTable<K extends TableName>(props: {
   return (
     <section class="grid min-w-0 gap-3" aria-label={props.label}>
       <div class="flex flex-wrap items-center gap-2">
-        <div class="relative w-full max-w-xs">
-          <span aria-hidden="true" class="muted i-lucide-search absolute left-3 top-2.5 size-4" />
+        <div class="relative flex w-full max-w-xs items-center">
+          <span aria-hidden="true" class="muted i-lucide-search absolute left-3 size-4" />
           <Input
             class="field-control"
             type="search"

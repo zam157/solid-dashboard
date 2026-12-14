@@ -452,6 +452,7 @@ a[download] {
   overflow-wrap: anywhere;
 }
 input.field-control[type='search'] {
+  min-height: 2rem;
   padding-inline-start: 2.25rem;
 }
 
