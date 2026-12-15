@@ -24,7 +24,7 @@ import {
 import { PageContext } from '../../lib/drafts'
 import { createDiscardDialog } from './DiscardDialog'
 import type { TabState, CloseMode } from './tabState'
-import { animateChange, bindTabWheel } from './tabMotion'
+import { animateChange, bindTabWheel, revealTab } from './tabMotion'
 import { createTabReorder } from './reorder'
 import './workspace.css'
 
@@ -68,6 +68,7 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
     ({ path, count }, previous) => {
       if (previous && previous.path === path && count <= previous.count) return
       const item = strip?.querySelector('[aria-selected="true"]')?.parentElement
+      if (item && previous && path !== previous.path && count > previous.count) revealTab(item)
       item?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     },
   )

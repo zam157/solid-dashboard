@@ -1,9 +1,15 @@
 import { onSettled } from 'solid-js'
 
 const timing = { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }
+const collapsed = { clipPath: 'inset(0 100% 0 0 round 0.375rem)' }
+const expanded = { clipPath: 'inset(0 0% 0 0 round 0.375rem)' }
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const items = (strip: HTMLElement) =>
   Array.from(strip.querySelectorAll<HTMLElement>('[data-tab-path]'))
+
+export function revealTab(item: HTMLElement) {
+  if (!reduced()) item.animate?.([collapsed, expanded], timing)
+}
 
 export function bindTabWheel(strip: HTMLElement) {
   function wheel(event: WheelEvent) {
@@ -19,11 +25,10 @@ export function bindTabWheel(strip: HTMLElement) {
     if (max <= 0) return
     const direction = getComputedStyle(strip).direction === 'rtl' ? -1 : 1
     const position = strip.scrollLeft * direction
-    const delta = -event.deltaY
-    if (delta < 0 ? position <= 0 : position >= max - 0.5) return
+    if (event.deltaY < 0 ? position <= 0 : position >= max - 0.5) return
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1
     event.preventDefault()
-    strip.scrollLeft += direction * delta * unit
+    strip.scrollLeft += direction * event.deltaY * unit
   }
   strip.addEventListener('wheel', wheel, { passive: false })
   return () => strip.removeEventListener('wheel', wheel)
@@ -56,10 +61,7 @@ export function animateChange(strip: HTMLElement, closing: string[] = []) {
       height: rect.height + 'px',
     })
     strip.parentElement?.append(copy)
-    const exit = copy.animate(
-      [{ opacity: 1 }, { opacity: 0, transform: 'translateY(5px) scale(.92)' }],
-      { duration: 125, easing: 'ease-out' },
-    )
+    const exit = copy.animate([expanded, collapsed], { ...timing, fill: 'forwards' })
     exit.onfinish = exit.oncancel = () => copy.remove()
   }
   onSettled(() => {

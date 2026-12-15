@@ -133,21 +133,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-strip .workspace-item {
-    transition:
-      opacity 150ms ease-out,
-      scale 150ms ease-out;
-  }
-
   .workspace-strip:has([data-dragging]) .workspace-item:not([data-dragging]) {
     transition: translate 160ms ease-out;
-  }
-
-  @starting-style {
-    .workspace-strip .workspace-item {
-      opacity: 0;
-      scale: 0.94;
-    }
   }
 }
 
