@@ -31,10 +31,19 @@ jobs:
         run: |
           pg_bin=/usr/lib/postgresql/17/bin
           if [[ ! -x "$pg_bin/pg_dump" || ! -x "$pg_bin/pg_restore" ]]; then
-            sudo apt-get update
-            sudo apt-get install -y postgresql-common
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-            sudo apt-get install -y postgresql-client-17
+            sources=$(mktemp -d -p /tmp)
+            chmod 755 "$sources"
+            cp /etc/apt/sources.list.d/ubuntu.sources "$sources/"
+            apt=(sudo apt-get -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$sources")
+            "${apt[@]}" update
+            "${apt[@]}" install -y postgresql-common
+            source /etc/os-release
+            key=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
+            if [[ ! -r "$key" ]]; then key="${key%.gpg}.asc"; fi
+            test -r "$key"
+            echo "deb [signed-by=$key] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > "$sources/pgdg.list"
+            "${apt[@]}" update
+            "${apt[@]}" install -y postgresql-client-17
           fi
           "$pg_bin/pg_dump" --version
           "$pg_bin/pg_restore" --version
