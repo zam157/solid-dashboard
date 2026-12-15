@@ -1,13 +1,13 @@
 import { Slider, SliderControl, SliderThumb, SliderTrack } from '@ui-sdk/solid/slider'
 import { For, createMemo, createSignal, createUniqueId } from 'solid-js'
 
-import type { TrafficDay } from '../../lib/traffic'
+import type { ActivityDay } from '../../lib/activity'
 import { DashboardPanel } from './Dashboard'
-import './traffic-chart.css'
+import './activity-chart.css'
 
 const series = [
-  { key: 'views', label: '访问量' },
-  { key: 'visitors', label: '独立访客' },
+  { key: 'events', label: '审计事件' },
+  { key: 'logins', label: '成功登录' },
 ] as const
 
 function linePath(values: number[], ceiling: number) {
@@ -21,14 +21,14 @@ function linePath(values: number[], ceiling: number) {
   return path
 }
 
-export default function TrafficChart(props: { rows: TrafficDay[] }) {
+export default function ActivityChart(props: { rows: ActivityDay[] }) {
   const id = createUniqueId()
   const [index, setIndex] = createSignal(0)
   const last = () => props.rows.length - 1
   const active = () => Math.min(index(), last())
   const selected = () => props.rows[active()]
   const ceiling = createMemo(
-    () => Math.max(1, Math.ceil(Math.max(...props.rows.map((row) => row.views)) / 400)) * 400,
+    () => Math.max(1, Math.ceil(Math.max(...props.rows.map((row) => row.events)) / 4)) * 4,
   )
   const ticks = createMemo(() =>
     Array.from({ length: 7 }, (_, i) =>
@@ -37,12 +37,14 @@ export default function TrafficChart(props: { rows: TrafficDay[] }) {
   )
   const format = (i: number) => {
     const row = props.rows[i]
-    return row ? `${row.date}，访问量 ${row.views}，独立访客 ${row.visitors}` : ''
+    return row
+      ? `${row.date}，审计事件 ${row.events}，成功登录 ${row.logins}，登录账号 ${row.accounts}`
+      : ''
   }
 
   return (
     <DashboardPanel
-      title="访问趋势"
+      title="活动趋势"
       actions={
         <div class="flex items-center gap-4 text-xs">
           <For each={series}>
@@ -56,7 +58,7 @@ export default function TrafficChart(props: { rows: TrafficDay[] }) {
         </div>
       }
     >
-      <div class="traffic-chart muted text-xs tabular-nums">
+      <div class="activity-chart muted text-xs tabular-nums">
         <div class="chart-plot relative">
           <div
             class="pointer-events-none absolute inset-0 flex flex-col justify-between"
@@ -124,7 +126,7 @@ export default function TrafficChart(props: { rows: TrafficDay[] }) {
               }}
             >
               <SliderTrack class="relative size-full">
-                <SliderThumb class="size-1" aria-label="查看每日访问数据" />
+                <SliderThumb class="size-1" aria-label="查看每日活动数据" />
               </SliderTrack>
             </SliderControl>
           </Slider>
@@ -159,6 +161,9 @@ export default function TrafficChart(props: { rows: TrafficDay[] }) {
                 </div>
               )}
             </For>
+            <div class="mt-2 flex justify-between border-t border-border pt-2">
+              登录账号<strong class="text-foreground">{selected().accounts}</strong>
+            </div>
           </div>
         </div>
         <div class="chart-dates mt-3 flex justify-between" aria-hidden="true">

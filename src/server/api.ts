@@ -1,3 +1,4 @@
+import { activityReport } from './activity'
 import { APIError } from 'better-auth/api'
 import { downloadMembers } from './memberActions'
 import { listDevices } from './profile'
@@ -153,6 +154,7 @@ export async function handleApi(data: Database, request: Request) {
       return json(await memberNames(data, actor, query.getAll('id')))
     if (path === '/api/member') return json(await findMember(data, actor, query.get('id') ?? ''))
     if (path === '/api/roles') return json(await rolesPage(data, actor, query))
+    if (path === '/api/activity') return json(await activityReport(data, actor, query))
     if (path === '/api/audit') return json(await auditPage(data, actor, query))
     return json(null, 404)
   } catch (error) {

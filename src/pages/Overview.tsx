@@ -1,37 +1,15 @@
 import { Button } from '@ui-sdk/solid/button'
 import { PageContext } from '../lib/drafts'
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
-import { For, Show, createMemo, createSignal, useContext } from 'solid-js'
+import { For, Show, useContext } from 'solid-js'
 
 import { DashboardPanel, PageHeader, StatCard } from '../components/dashboard/Dashboard'
-import PeriodPicker from '../components/dashboard/PeriodPicker'
-import TrafficChart from '../components/dashboard/TrafficChart'
+import ActivitySection from '../components/dashboard/ActivitySection'
 import MemberAvatar from '../components/member/MemberAvatar'
 import MemberList from '../components/member/MemberList'
-import { getDemoTraffic, trafficCsv, trafficReport } from '../lib/traffic'
 import { can, type Workspace } from '../lib/access'
 import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
-
-function PeriodChange(props: { current: number; previous: number }) {
-  const change = () => (props.current / props.previous - 1) * 100
-  return (
-    <>
-      <span
-        class="period-change inline-flex items-center gap-1 font-medium"
-        data-down={change() < 0 ? '' : undefined}
-      >
-        <span
-          class={[change() < 0 ? 'i-lucide-trending-down' : 'i-lucide-trending-up', 'size-3.5']}
-          aria-hidden="true"
-        />
-        {change() > 0 ? '+' : ''}
-        {change().toFixed(1)}%
-      </span>
-      较上期
-    </>
-  )
-}
 
 export default function Overview() {
   const { state } = useWorkspace()
@@ -70,72 +48,27 @@ function OverviewContent(props: { snapshot: Workspace }) {
   const actor = () => state().actor
   const users = () => state().users
   const visible = () => can(actor(), 'users.read')
-  const completed = () => state().completed
-  const completion = () => Math.round((completed() * 100) / Math.max(state().total, 1))
-  const history = createMemo(() => getDemoTraffic())
-  const [days, setDays] = createSignal(30)
-  const report = createMemo(() => trafficReport(history(), days()))
-
   return (
     <div class="overview grid grid-cols-1 gap-4">
-      <PageHeader title="工作区概览">
-        <div class="report-actions flex items-stretch gap-2">
-          <PeriodPicker days={days()} onChange={setDays} />
-          <a
-            class="button button-primary button-sm gap-1.5"
-            href={trafficCsv(report().current)}
-            download={`访问统计-演示数据-${days()}天.csv`}
-            aria-label="导出访问统计 CSV"
-          >
-            <span class="i-lucide-download size-4" aria-hidden="true" />
-            导出
-          </a>
-        </div>
-      </PageHeader>
-
-      <section class="overview-stats grid grid-cols-2 gap-4" aria-label="概览指标">
-        <StatCard
-          label="总访问量"
-          icon="i-lucide-eye"
-          value={report().totals.views.toLocaleString('zh-CN')}
-        >
-          <PeriodChange current={report().totals.views} previous={report().previous.views} />
-        </StatCard>
-        <StatCard
-          label="日均访客"
-          icon="i-lucide-mouse-pointer-click"
-          value={Math.round(report().totals.visitors)}
-        >
-          <PeriodChange current={report().totals.visitors} previous={report().previous.visitors} />
-        </StatCard>
-        <Show when={visible()}>
-          <StatCard label="团队成员" icon="i-lucide-users-round" value={state().total}>
-            <div class="avatar-stack flex" aria-hidden="true">
-              <For each={users().slice(0, 3)} keyed={(user) => user.id}>
-                {(user) => <MemberAvatar image={user().image} name={user().name} />}
-              </For>
-            </div>
-            <a class="inline-flex items-center gap-0.5 hover:text-foreground" href={paths.users()}>
-              查看<span class="sr-only">成员</span>
-              <span class="i-lucide-arrow-up-right size-3" aria-hidden="true" />
-            </a>
-          </StatCard>
-          <StatCard label="简介完成率" icon="i-lucide-contact-round" value={`${completion()}%`}>
-            <Meter class="flex-1" aria-label="简介完成率" value={completion()}>
-              <MeterTrack class="metric-track">
-                <MeterIndicator class="metric-fill" />
-              </MeterTrack>
-            </Meter>
-            {completed()} / {state().total}
-          </StatCard>
-        </Show>
-      </section>
-
-      <div class="grid gap-2">
-        <TrafficChart rows={report().current} />
-        <p class="muted text-xs">访问量与访客数为演示数据。</p>
-      </div>
-
+      <Show
+        when={can(actor(), 'audit.read')}
+        fallback={
+          <>
+            <PageHeader title="工作区概览" />
+            <Show when={visible()}>
+              <section class="overview-stats grid grid-cols-2 gap-4" aria-label="概览指标">
+                <MemberStats snapshot={state()} />
+              </section>
+            </Show>
+          </>
+        }
+      >
+        <ActivitySection>
+          <Show when={visible()}>
+            <MemberStats snapshot={state()} />
+          </Show>
+        </ActivitySection>
+      </Show>
       <div class={['grid grid-cols-1 gap-4', { 'overview-content': visible() }]}>
         <Show when={visible()}>
           <DashboardPanel
@@ -182,5 +115,35 @@ function OverviewContent(props: { snapshot: Workspace }) {
         </DashboardPanel>
       </div>
     </div>
+  )
+}
+
+function MemberStats(props: { snapshot: Workspace }) {
+  const state = () => props.snapshot
+  const users = () => state().users
+  const completed = () => state().completed
+  const completion = () => Math.round((completed() * 100) / Math.max(state().total, 1))
+  return (
+    <>
+      <StatCard label="团队成员" icon="i-lucide-users-round" value={state().total}>
+        <div class="avatar-stack flex" aria-hidden="true">
+          <For each={users().slice(0, 3)} keyed={(user) => user.id}>
+            {(user) => <MemberAvatar image={user().image} name={user().name} />}
+          </For>
+        </div>
+        <a class="inline-flex items-center gap-0.5 hover:text-foreground" href={paths.users()}>
+          查看<span class="sr-only">成员</span>
+          <span class="i-lucide-arrow-up-right size-3" aria-hidden="true" />
+        </a>
+      </StatCard>
+      <StatCard label="简介完成率" icon="i-lucide-contact-round" value={`${completion()}%`}>
+        <Meter class="flex-1" aria-label="简介完成率" value={completion()}>
+          <MeterTrack class="metric-track">
+            <MeterIndicator class="metric-fill" />
+          </MeterTrack>
+        </Meter>
+        {completed()} / {state().total}
+      </StatCard>
+    </>
   )
 }

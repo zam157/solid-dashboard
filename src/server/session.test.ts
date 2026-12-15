@@ -1,3 +1,4 @@
+import { activityReport } from './activity'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -671,4 +672,84 @@ it('validates posted fields even without a browser and never echoes credentials'
   })
   expect(await missing.json()).toMatchObject({ fields: { confirmPassword: '请再次输入新密码' } })
   await login()
+})
+
+it('counts successful logins by Beijing day, deduplicates across dates and compares equal windows', async () => {
+  const admin = await login()
+  const { actor } = await (await call('workspace', admin.cookie)).json()
+  const now = Date.parse('2025-01-04T11:00:00+08:00')
+  const first = Date.parse('2024-12-29T00:00:00+08:00')
+  const week = 7 * 86400000
+  const query = new URLSearchParams({ days: '7' })
+  const empty = await activityReport(data, actor, query, now)
+  expect(empty.recent).toEqual([])
+  expect(empty.rows).toHaveLength(7)
+  expect(
+    empty.rows.every((row) => row.logins === 0 && row.accounts === 0 && row.events === 0),
+  ).toBe(true)
+  const event = (time: number, actorId: string, action = '登录', success = true) => ({
+    time,
+    actorId,
+    actor: actorId,
+    action,
+    success,
+    target: 'private target',
+  })
+  await data.db
+    .insert(audit)
+    .values([
+      event(first - week - 1, 'outside'),
+      event(first - week, 'a'),
+      event(now - week, 'a'),
+      event(now - week + 1, 'late'),
+      event(first - 1, 'previous'),
+      event(first, 'a'),
+      event(first + 86400000 - 1, 'a'),
+      event(first + 86400000, 'a'),
+      event(now - 1, 'b'),
+      event(now, 'a', '登录', false),
+      event(now, 'c', '修改密码'),
+      event(now + 1, 'future'),
+    ])
+  const report = await activityReport(data, actor, query, now)
+  expect(report.current).toEqual({ logins: 4, accounts: 2 })
+  expect(report.previous).toEqual({ logins: 2, accounts: 1 })
+  expect(report.rows[0]).toEqual({ date: '2024-12-29', logins: 2, accounts: 1, events: 2 })
+  expect(report.rows[1]).toEqual({ date: '2024-12-30', logins: 1, accounts: 1, events: 1 })
+  expect(report.rows[6]).toEqual({ date: '2025-01-04', logins: 1, accounts: 1, events: 3 })
+  expect(report.recent.map((row) => row.actor)).toEqual(['c', 'a', 'b', 'a', 'a'])
+  expect(JSON.stringify(report)).not.toContain('private target')
+})
+
+it('limits activity to audit readers and validates period and session scope', async () => {
+  expect((await call('activity')).status).toBe(401)
+  const { admin, client } = await delegated('audit.read')
+  for (const query of ['days=1', 'days=30&days=7', 'days=7.5', 'days=']) {
+    expect((await call('activity?' + query, admin.cookie)).status).toBe(400)
+  }
+  for (const days of [7, 14, 30]) {
+    const response = await call('activity?days=' + days, client.cookie)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toContain('no-store')
+    const report = await response.json()
+    expect(report.rows).toHaveLength(days)
+    expect(report.current).toEqual({ logins: 2, accounts: 2 })
+    expect(report.rows.reduce((n: number, row: { events: number }) => n + row.events, 0)).toBe(
+      (await (await call('audit', admin.cookie)).json()).total,
+    )
+  }
+  const stale = new Request(origin + '/api/activity', {
+    headers: { cookie: client.cookie, 'x-workspace-scope': 'stale' },
+  })
+  expect((await handleApi(data, stale)).status).toBe(409)
+  const { actor } = await (await call('workspace', client.cookie)).json()
+  await admin.manage({
+    action: 'role',
+    id: actor.role.id,
+    name: 'Delegate',
+    permissions: 'users.read',
+  })
+  const denied = await call('activity', client.cookie)
+  expect(denied.status).toBe(403)
+  expect(await denied.json()).toEqual({ error: '没有执行此操作的权限' })
 })

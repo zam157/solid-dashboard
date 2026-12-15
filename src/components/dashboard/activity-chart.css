@@ -1,8 +1,8 @@
-[data-series='views'] {
+[data-series='events'] {
   color: var(--chart-1);
 }
 
-[data-series='visitors'] {
+[data-series='logins'] {
   color: var(--chart-2);
 }
 
@@ -14,7 +14,7 @@
   border-radius: 50%;
 }
 
-.traffic-chart {
+.activity-chart {
   padding: 0.75rem 2rem 1.125rem 3.625rem;
 }
 
@@ -80,10 +80,16 @@
 }
 
 @container (width < 32rem) {
-  .traffic-chart {
+  .activity-chart {
     padding-inline: 2.75rem 1.5rem;
   }
   .chart-dates span:nth-child(even) {
     display: none;
+  }
+}
+
+@container (min-width: 52rem) {
+  .activity-panels {
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
   }
 }

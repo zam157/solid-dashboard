@@ -3,11 +3,13 @@ import { roles, user, audit } from './schema'
 import type { Principal } from '../lib/access'
 import type { Database } from './database'
 
+export const loginAction = '登录'
+
 const actions: Record<string, string> = {
   bulkEnable: '批量启用',
   bulkDisable: '批量停用',
   export: '导出成员',
-  login: '登录',
+  login: loginAction,
   logout: '退出登录',
   password: '修改密码',
   profile: '修改个人资料',
