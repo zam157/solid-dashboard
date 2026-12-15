@@ -101,11 +101,27 @@ CSV 使用当前图表的同一份数据，包含日期、成功登录次数、�
 
 ## 样式与检查
 
-- UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。Neutral 配色集中在 `src/theme.css`。顶栏可选择亮色、暗色或跟随系统，默认暗色。选择保存在当前浏览器的 `dashboard-theme` Cookie 中。跟随系统时由 CSS 的 `color-scheme` 和 `light-dark()` 实时匹配系统偏好。
+- UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。[本地预设](uno-preset-shadcn.ts)内置 [shadcn Neutral](https://ui.shadcn.com/docs/theming)，[uno.config.ts](uno.config.ts) 覆盖项目配色。顶栏可选择亮色、暗色或跟随系统，默认暗色。选择保存在当前浏览器的 `dashboard-theme` Cookie 中。跟随系统时由 CSS 的 `color-scheme` 和 `light-dark()` 实时匹配系统偏好。
 - `pnpm lint` 使用 Oxlint 和 tsrs 执行类型感知检查，包含 Solid 2 规则、`typescript/no-deprecated` 和禁止行尾分号的 `@stylistic/semi`。
 - `pnpm typecheck` 使用 `tsrs --noEmit` 独立检查类型。
 - `pnpm format` 用 Oxfmt 整理代码，`pnpm format:check` 验证格式。生成的路由和环境类型随模板工具再生成。
 - `pnpm check` 依次运行 lint、格式检查、类型检查和测试。
+
+### 扩展主题
+
+在 `uno.config.ts` 的 `presetShadcn` 参数中修改或追加颜色。每个键同时生成 CSS 变量和 UnoCSS 语义色，可以在组件里使用 `bg-warning text-warning-foreground`、`border-warning/50`，也可以在普通 CSS 里使用 `var(--warning)`。单色直接填 CSS 色值，亮暗双色用 `light-dark(亮色, 暗色)`。
+
+```ts
+presetShadcn({
+  radius: '0.625rem',
+  colors: {
+    warning: 'light-dark(#fef3c7, #451a03)',
+    'warning-foreground': 'light-dark(#78350f, #fef3c7)',
+  },
+})
+```
+
+`radius` 对应 `--radius`，控制 `rounded-sm` 到 `rounded-4xl` 七档圆角，默认依次为 6、8、10、14、18、22、26px（根字号 16px）。在局部容器覆盖同名 CSS 变量即可调整子元素的语义色。
 
 ## PostgreSQL 与 Drizzle
 

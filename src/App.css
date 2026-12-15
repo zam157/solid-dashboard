@@ -1,5 +1,4 @@
 @import '@ui-sdk/core/layer.css';
-@import './theme.css';
 
 :root {
   background: var(--background);
