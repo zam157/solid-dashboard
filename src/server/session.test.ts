@@ -1,3 +1,4 @@
+import { defaultLayout, type MenuConfig } from '../lib/menu'
 import sharp from 'sharp'
 import { activityReport } from './activity'
 import { randomUUID } from 'node:crypto'
@@ -947,4 +948,57 @@ it('validates and replaces personal avatars separately from file permissions', a
   expect((await admin.manage(profile)).status).toBe(400)
   expect((await reader.manage({ ...profile, avatar: 'cat' })).status).toBe(200)
   expect((await call(path, reader.cookie)).status).toBe(404)
+})
+
+it('persists registered menus, rejects stale edits and keeps navigation separate from access', async () => {
+  const admin = await login()
+  const read = async (cookie: string): Promise<MenuConfig> =>
+    (await (await call('workspace', cookie)).json()).menu
+  const layout = defaultLayout()
+  expect(await read(admin.cookie)).toEqual({ revision: 0, layout })
+  const fields = () => ({ action: 'menu', layout: JSON.stringify(layout), revision: '0' })
+  const roles = layout.items.find((item) => item.page === 'roles')!
+  roles.group = randomUUID()
+  expect((await admin.manage(fields())).status).toBe(400)
+  layout.groups.push({ id: roles.group, name: '系统' })
+  roles.icon = 'invalid'
+  expect((await admin.manage(fields())).status).toBe(400)
+  roles.icon = 'i-lucide-house'
+  roles.label = '角色配置'
+  const entry = layout.items.find((item) => item.page === 'menus')!
+  entry.visible = false
+  expect((await admin.manage(fields())).status).toBe(400)
+  entry.visible = true
+  layout.items.find((item) => item.page === 'members')!.visible = false
+  layout.items.reverse()
+  expect((await admin.manage(fields())).status).toBe(200)
+  expect((await admin.manage(fields())).status).toBe(412)
+  expect(await read(admin.cookie)).toEqual({ revision: 1, layout })
+  const address = 'reader@example.com'
+  await admin.manage({ action: 'create', email: address, name: 'Reader', password, role: 'user' })
+  const reader = await login(address)
+  const filtered = await read(reader.cookie)
+  expect(filtered.layout.groups).toEqual([])
+  expect(filtered.layout.items.map((i) => i.page)).toEqual(['notices', 'members', 'overview'])
+  expect((await call('users', reader.cookie)).status).toBe(200)
+  expect((await reader.manage({ ...fields(), revision: '1' })).status).toBe(403)
+  const viewerRole = await (
+    await admin.manage({ action: 'role', name: '查看菜单', permissions: 'menus.read' })
+  ).json()
+  await admin.manage({
+    action: 'create',
+    email: 'viewer@example.com',
+    name: 'Viewer',
+    password,
+    role: viewerRole.roles.at(-1).id,
+  })
+  const viewer = await login('viewer@example.com')
+  expect(await read(viewer.cookie)).toEqual({ revision: 1, layout })
+  expect((await viewer.manage({ ...fields(), revision: '1' })).status).toBe(403)
+  expect((await call('users', viewer.cookie)).status).toBe(403)
+  expect(
+    (await admin.manage({ ...fields(), revision: '1', layout: JSON.stringify(defaultLayout()) }))
+      .status,
+  ).toBe(200)
+  expect(await read(admin.cookie)).toEqual({ revision: 2, layout: defaultLayout() })
 })

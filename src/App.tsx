@@ -16,7 +16,8 @@ import Login from './pages/Login'
 import WorkspaceSearch from './components/workspace/WorkspaceSearch'
 import { createTabState } from './components/workspace/tabState'
 import { createHistory } from './components/workspace/history'
-import { homeTab, availablePages, memberTab } from './pages/workspace'
+import { defaultLayout, sections } from './lib/menu'
+import { createPages, memberTab } from './pages/workspace'
 import { paths, Router } from './router'
 import './App.css'
 
@@ -32,7 +33,14 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
     const permission = pagePermission(match()?.route.info?.page)
     return !permission || can(actor(), permission)
   })
-  const pages = createMemo(() => availablePages(actor()))
+  const layout = createMemo(() => state().menu?.layout ?? defaultLayout())
+  const catalog = createPages(layout)
+  const pages = createMemo(() =>
+    catalog.filter(({ page }) => {
+      const permission = pagePermission(page)
+      return !permission || can(actor(), permission)
+    }),
+  )
   const memberName = (id: string) =>
     names().get(id) ??
     state().users.find((user) => user.id === id)?.name ??
@@ -45,17 +53,31 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
     if (page === 'member' && route.params.id) return member(route.params.id)
     return pages().find((tab) => tab.page === page)
   })
-  const items = createMemo<SidebarLink[]>(() =>
-    pages()
-      .filter((tab) => tab.page !== 'profile')
-      .map((tab) => ({
-        href: tab.path,
-        label: tab.label,
-        icon: () => <span class={['size-4', tab.icon]} />,
-      })),
+  const navigation = createMemo(() =>
+    sections(layout()).flatMap((group) => {
+      const entries = group.items
+        .filter((item) => item.visible)
+        .flatMap((item) => pages().filter((tab) => tab.page === item.page))
+      return entries.map((tab, index) => ({ tab, heading: index === 0 ? group.name : undefined }))
+    }),
   )
+  const items = createMemo<SidebarLink[]>(() =>
+    navigation().map(({ tab, heading }) => ({
+      heading,
+      href: tab.path,
+      label: tab.label,
+      icon: () => <span class={['size-4', tab.icon]} />,
+    })),
+  )
+  const searchPages = createMemo(() => [
+    ...navigation().map((entry) => entry.tab),
+    ...pages().filter((tab) => tab.page === 'profile'),
+  ])
+  const searchable = (entry: { path: string }) =>
+    !catalog.some((tab) => tab.path === entry.path) ||
+    searchPages().some((tab) => tab.path === entry.path)
   const tabs = createTabState({
-    home: homeTab,
+    home: catalog.find((tab) => tab.page === 'overview')!,
     get current() {
       return current()
     },
@@ -111,7 +133,11 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
               </span>
             </div>
             <div class="ml-auto flex shrink-0 items-center gap-1">
-              <WorkspaceSearch pages={pages()} recent={recent()} tabs={tabs.tabs()} />
+              <WorkspaceSearch
+                pages={searchPages()}
+                recent={recent().filter(searchable)}
+                tabs={tabs.tabs().filter(searchable)}
+              />
               <ThemeToggle />
             </div>
           </>

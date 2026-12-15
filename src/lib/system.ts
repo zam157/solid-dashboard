@@ -44,6 +44,7 @@ export interface Bulletin {
   categories: { value: string; label: string }[]
 }
 export const systemActions = {
+  menu: '保存菜单配置',
   uploadFile: '上传文件',
   deleteFile: '删除文件',
   dictionary: '保存字典',

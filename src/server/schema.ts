@@ -199,3 +199,9 @@ export const files = pgTable(
       .where(sql`${t.avatar}`),
   ],
 )
+
+export const menuConfig = pgTable('dashboard_menu', {
+  id: integer().primaryKey(),
+  revision: integer().notNull(),
+  layout: jsonb().$type<import('../lib/menu').MenuLayout>().notNull(),
+})

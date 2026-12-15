@@ -24,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip/Tooltip'
 import './sidebar.css'
 
 export interface SidebarLink {
+  heading?: string
   href: NonNullable<JSX.AnchorHTMLAttributes<HTMLAnchorElement>['href']>
   label: string
   icon: () => JSX.Element
@@ -143,6 +144,11 @@ function SidebarNavigation(props: {
           <For each={props.items} keyed={(item) => String(item.href)}>
             {(item) => (
               <li class="min-w-0">
+                <Show when={item().heading && !props.collapsed}>
+                  <div class="truncate px-2 pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground">
+                    {item().heading}
+                  </div>
+                </Show>
                 <Tooltip disabled={!props.collapsed} type="label">
                   <TooltipTrigger
                     class="sidebar-link flex min-w-0 items-center gap-2"

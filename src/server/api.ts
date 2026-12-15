@@ -18,6 +18,7 @@ function returnPath(operation: string) {
   if (['profile', 'revoke'].includes(operation)) return '/profile'
   if (operation === 'role') return '/roles'
   if (operation === 'uploadFile' || operation === 'deleteFile') return '/files'
+  if (operation === 'menu') return '/menus'
   if (operation === 'setting') return '/settings'
   if (['publish', 'withdraw', 'readNotice'].includes(operation)) return '/notices'
   if (['dictionary', 'option', 'deleteOption', 'deleteDictionary'].includes(operation))

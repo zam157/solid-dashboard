@@ -1,3 +1,4 @@
+import { readMenu, saveMenu } from './menu'
 import { manageFile, listFiles, saveProfile } from './files'
 import { avatarUrl } from '../lib/files'
 import { flags, changeSetting, settings } from './settings'
@@ -60,7 +61,7 @@ export async function workspace(
   const { db } = data
   const visible = can(actor, 'users.read')
   const needsRoles = can(actor, 'users.assignRole') || can(actor, 'users.resetPassword')
-  const [stats, initialUsers, preview, customRoles, currentFlags] = await Promise.all([
+  const [stats, initialUsers, preview, customRoles, currentFlags, menu] = await Promise.all([
     visible
       ? db
           .select({ total: count(), completed: count(sql`nullif(trim(${user.title}),'')`) })
@@ -70,9 +71,11 @@ export async function workspace(
     visible && path !== '/users' ? previewMembers(data, actor) : [],
     needsRoles ? db.select().from(roles).orderBy(roles.name) : [],
     flags(data),
+    readMenu(data, actor),
   ])
   const result: Workspace = {
     flags: currentFlags,
+    menu,
     actor,
     users: initialUsers?.rows.slice(0, 5) ?? preview,
     total: stats[0]?.total ?? 0,
@@ -165,6 +168,7 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   const { db, auth } = data
   if (['dictionary', 'option', 'deleteOption', 'deleteDictionary'].includes(action))
     return editCatalog(data, actor, action, field(form, 'id', 80, true), form)
+  if (action === 'menu') return saveMenu(data, actor, form)
   if (action === 'setting') return changeSetting(data, actor, field(form, 'id'), form)
   if (['publish', 'readNotice', 'withdraw'].includes(action))
     return editNotice(data, actor, action, field(form, 'id', 80, true), form)

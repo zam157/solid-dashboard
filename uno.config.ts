@@ -1,8 +1,10 @@
+import { menuIcons } from './src/lib/menu'
 import { icons as lucide } from '@iconify-json/lucide'
 import { defineConfig, presetIcons, presetWind4 } from 'unocss'
 import { presetShadcn } from './uno-preset-shadcn'
 
 export default defineConfig({
+  safelist: Object.keys(menuIcons),
   presets: [
     presetWind4({ preflights: { reset: true } }),
     presetShadcn({

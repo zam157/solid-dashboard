@@ -1,5 +1,5 @@
 import { paths } from '../router'
-import { can, pagePermission, type Principal } from '../lib/access'
+import { menuDefaults, type MenuLayout, type MenuPage } from '../lib/menu'
 import { lazy } from 'solid-js'
 import type { WorkspaceTab } from '../components/workspace/WorkspaceTabs'
 import UsersLayout from './UsersLayout'
@@ -15,82 +15,50 @@ const Roles = lazy(() => import('./Roles'))
 const Members = lazy(() => import('./Members'))
 const MemberDetail = lazy(() => import('./MemberDetail'))
 
-export const homeTab: WorkspaceTab = {
-  path: '/',
-  label: '概览',
-  icon: 'i-lucide-layout-dashboard',
-  render: () => <Overview />,
-}
+const Menus = lazy(() => import('./Menus'))
 
-const pages = [
-  { ...homeTab, page: 'overview' },
-  {
-    page: 'members',
+const routes = {
+  overview: { path: '/', render: () => <Overview /> },
+  members: {
     path: String(paths.users()),
-    label: '成员',
-    icon: 'i-lucide-users-round',
     render: () => (
       <UsersLayout>
         <Members />
       </UsersLayout>
     ),
   },
-  {
-    page: 'roles',
-    path: String(paths.roles()),
-    label: '角色管理',
-    icon: 'i-lucide-shield-check',
-    render: () => <Roles />,
-  },
-  {
+  roles: { path: String(paths.roles()), render: () => <Roles /> },
+  dictionaries: { path: String(paths.dictionaries()), render: () => <Dictionaries /> },
+  settings: { path: String(paths.settings()), render: () => <Settings /> },
+  files: { path: String(paths.files()), render: () => <Files /> },
+  notices: { path: String(paths.notices()), render: () => <Notices /> },
+  audit: { path: String(paths.audit()), render: () => <Audit /> },
+  menus: { path: String(paths.menus()), render: () => <Menus /> },
+} satisfies Record<MenuPage, Pick<WorkspaceTab, 'path' | 'render'>>
+
+// Keep cached tab identities stable across menu edits.
+export function createPages(layout: () => MenuLayout) {
+  const pages = (Object.keys(routes) as MenuPage[]).map((page) => {
+    const item = () => layout().items.find((entry) => entry.page === page)
+    return {
+      ...routes[page],
+      page,
+      get label() {
+        return item()?.label ?? menuDefaults[page][0]
+      },
+      get icon() {
+        return item()?.icon ?? menuDefaults[page][1]
+      },
+    }
+  })
+  const profile = {
     page: 'profile',
     path: String(paths.profile()),
     label: '个人中心',
     icon: 'i-lucide-circle-user-round',
     render: () => <Profile />,
-  },
-  {
-    page: 'dictionaries',
-    path: String(paths.dictionaries()),
-    label: '字典管理',
-    icon: 'i-lucide-book-open',
-    render: () => <Dictionaries />,
-  },
-  {
-    page: 'settings',
-    path: String(paths.settings()),
-    label: '系统参数',
-    icon: 'i-lucide-settings-2',
-    render: () => <Settings />,
-  },
-  {
-    page: 'files',
-    path: String(paths.files()),
-    label: '文件管理',
-    icon: 'i-lucide-folder-open',
-    render: () => <Files />,
-  },
-  {
-    page: 'notices',
-    path: String(paths.notices()),
-    label: '通知公告',
-    icon: 'i-lucide-megaphone',
-    render: () => <Notices />,
-  },
-  {
-    page: 'audit',
-    path: String(paths.audit()),
-    label: '审计日志',
-    icon: 'i-lucide-scroll-text',
-    render: () => <Audit />,
-  },
-]
-
-export function availablePages(actor: Principal) {
-  return pages.filter(({ page }) => {
-    const permission = pagePermission(page)
-    return !permission || can(actor, permission)
-  })
+  } as const
+  return [...pages, profile]
 }
 
 export function memberTab(id: string, name: (id: string) => string | undefined): WorkspaceTab {

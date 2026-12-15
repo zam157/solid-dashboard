@@ -2,6 +2,8 @@ import type { Catalog, Settings, Bulletin, Flags } from './system'
 import type { Page, Tables } from './tables'
 
 export const grants = {
+  'menus.read': '查看菜单配置',
+  'menus.edit': '修改菜单配置',
   'files.read': '查看与下载本人文件',
   'files.upload': '上传文件',
   'files.delete': '删除文件',
@@ -50,6 +52,7 @@ export const permissionGroups = [
     read: 'files.read',
     keys: ['files.read', 'files.upload', 'files.delete', 'files.all'],
   },
+  { label: '菜单管理', read: 'menus.read', keys: ['menus.read', 'menus.edit'] },
   { label: '系统参数', read: 'settings.read', keys: ['settings.read', 'settings.edit'] },
   { label: '通知公告', read: 'notices.publish', keys: ['notices.publish'] },
   { label: '审计日志', read: 'audit.read', keys: ['audit.read'] },
@@ -103,6 +106,7 @@ export interface Principal {
 }
 
 export interface Workspace {
+  menu?: import('./menu').MenuConfig
   flags?: Flags
   actor: Principal
   users: Member[]
@@ -150,6 +154,7 @@ export function pagePermission(page: unknown): Permission | undefined {
   if (page === 'dictionaries') return 'dictionaries.read'
   if (page === 'settings') return 'settings.read'
   if (page === 'files') return 'files.read'
+  if (page === 'menus') return 'menus.read'
   if (page === 'audit') return 'audit.read'
   if (page === 'roles') return 'roles.read'
 }
