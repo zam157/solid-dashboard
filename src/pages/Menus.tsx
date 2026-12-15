@@ -1,3 +1,4 @@
+import { Select, SelectOptions } from '../components/select/Select'
 import { Button } from '@ui-sdk/solid/button'
 import { createMemo, createSignal, For, onSettled, Show, untrack } from 'solid-js'
 import { DashboardPanel, PageHeader } from '../components/dashboard/Dashboard'
@@ -104,6 +105,9 @@ export default function Menus() {
   let saved = untrack(() => state().menu ?? { layout: defaultLayout(), revision: 0 })
   const [layout, setLayout] = createSignal(saved.layout)
   const groups = createMemo(() => sections(layout()))
+  const options = createMemo(() =>
+    groups().map((g) => ({ value: g.id, label: g.id ? g.name || '未命名分组' : '未分组' })),
+  )
   const [dirty, setDirty] = createSignal(false)
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal('')
@@ -299,19 +303,18 @@ export default function Menus() {
                             />
                           </div>
                           <div class="flex min-w-0 flex-1 basis-56 items-center gap-2">
-                            <select
-                              class="field-control min-w-0"
-                              aria-label={title() + '所属分组'}
-                              onChange={(e) => change(item(), { group: e.currentTarget.value })}
-                            >
-                              <For each={groups()} keyed={(g) => g.id}>
-                                {(g) => (
-                                  <option value={g().id} selected={item().group === g().id}>
-                                    {g().name || '未分组'}
-                                  </option>
-                                )}
-                              </For>
-                            </select>
+                            <div class="min-w-0 flex-1">
+                              <Select
+                                items={options()}
+                                value={item().group}
+                                disabled={!editable() || pending()}
+                                onValueChange={(value) => {
+                                  if (value !== null) change(item(), { group: value })
+                                }}
+                              >
+                                <SelectOptions items={options()} label={title() + '所属分组'} />
+                              </Select>
+                            </div>
                             <Show
                               when={editable()}
                               fallback={

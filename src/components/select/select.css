@@ -1,0 +1,63 @@
+.select-trigger {
+  height: 2.25rem;
+  border-color: var(--control-outline);
+}
+.select-trigger[data-size='sm'] {
+  height: 2rem;
+  padding-inline: 0.625rem;
+}
+.select-trigger [data-slot='select-value'] {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.select-trigger[data-placeholder] {
+  color: var(--muted-foreground);
+}
+.select-trigger:is(:focus-visible, [data-open]) {
+  border-color: var(--ring);
+  outline: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
+  outline-offset: 0;
+}
+.select-trigger:is([data-invalid], [aria-invalid='true']) {
+  border-color: var(--destructive);
+  outline-color: color-mix(in srgb, var(--destructive) 30%, transparent);
+}
+.select-trigger[data-disabled],
+.select-item[data-disabled] {
+  opacity: 0.5;
+}
+.select-content {
+  inline-size: max-content;
+  min-inline-size: min(var(--anchor-width), calc(100vw - 1rem));
+  max-inline-size: calc(100vw - 1rem);
+  max-block-size: min(20rem, var(--available-height));
+}
+.select-item {
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+.select-item[data-highlighted] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.select-content[data-modality='keyboard'] .select-item[data-highlighted] {
+  outline: 2px solid var(--control-outline);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .select-content {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity 140ms ease-out,
+      scale 140ms ease-out;
+  }
+  .select-content:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    scale: 0.97;
+  }
+  .select-content[data-ending-style] {
+    pointer-events: none;
+    transition-duration: 100ms;
+  }
+}

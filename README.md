@@ -118,6 +118,8 @@ CSV 使用当前图表的同一份数据，包含日期、成功登录次数、�
 
 ## 样式与检查
 
+[Select](src/components/select/Select.tsx) 基于 ui-sdk。简单列表使用 `<Select items={items} name="role"><SelectOptions items={items} label="角色" /></Select>`，每项包含 `value`、`label` 和可选的 `disabled`。已有 `FieldLabel` 时可省略 `label`。分组列表可组合 `SelectTrigger`、`SelectValue`、`SelectContent`、`SelectGroup`、`SelectLabel`、`SelectItem` 和 `SelectSeparator`。触发器支持 `size="sm"`。弹层默认与触发器边缘对齐，短列表可在 `SelectContent` 上开启 `alignItemWithTrigger`。
+
 - UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。[本地预设](uno-preset-shadcn.ts)内置 [shadcn Neutral](https://ui.shadcn.com/docs/theming)，[uno.config.ts](uno.config.ts) 覆盖项目配色。顶栏可选择亮色、暗色或跟随系统，默认暗色。选择保存在当前浏览器的 `dashboard-theme` Cookie 中。跟随系统时由 CSS 的 `color-scheme` 和 `light-dark()` 实时匹配系统偏好。
 - `pnpm lint` 使用 Oxlint 和 tsrs 执行类型感知检查，包含 Solid 2 规则、`typescript/no-deprecated` 和禁止行尾分号的 `@stylistic/semi`。
 - `pnpm typecheck` 使用 `tsrs --noEmit` 独立检查类型。

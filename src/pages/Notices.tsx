@@ -1,4 +1,6 @@
-import { createSignal, For, Show, useContext } from 'solid-js'
+import { Select, SelectOptions } from '../components/select/Select'
+import { FormChanged } from '../lib/drafts'
+import { createMemo, createSignal, For, Show, useContext } from 'solid-js'
 import { Field, FieldLabel, FieldError } from '@ui-sdk/solid/field'
 import { Textarea } from '@ui-sdk/solid/textarea'
 import {
@@ -12,6 +14,19 @@ import { Can } from '../components/permission/Can'
 import SystemPage, { displayTime } from '../components/system/SystemPage'
 import { useRead } from '../lib/workspace'
 import type { Bulletin } from '../lib/system'
+
+function CategoryField(props: { categories: Bulletin['categories'] }) {
+  const changed = useContext(FormChanged)
+  const items = createMemo(() => [{ value: '', label: '未分类' }, ...props.categories])
+  return (
+    <Field class="grid gap-2">
+      <FieldLabel class="field-label">公告分类</FieldLabel>
+      <Select name="category" items={items()} defaultValue="" onValueChange={changed}>
+        <SelectOptions items={items()} />
+      </Select>
+    </Field>
+  )
+}
 
 function BodyField() {
   const feedback = useContext(FieldFeedback)
@@ -53,15 +68,7 @@ export default function Notices() {
               <TextField name="title" label="公告标题" />
               <BodyField />
               <Show when={resource.data()?.categories.length}>
-                <label class="grid gap-2">
-                  <span class="field-label">公告分类</span>
-                  <select name="category" class="field-control">
-                    <option value="">未分类</option>
-                    <For each={resource.data()?.categories ?? []} keyed={(c) => c.value}>
-                      {(category) => <option value={category().value}>{category().label}</option>}
-                    </For>
-                  </select>
-                </label>
+                <CategoryField categories={resource.data()?.categories ?? []} />
               </Show>
               <fieldset class="grid grid-cols-2 gap-2">
                 <legend class="field-label mb-2">接收范围（全部成员或指定角色）</legend>

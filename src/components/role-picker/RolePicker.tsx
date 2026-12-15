@@ -1,12 +1,5 @@
 import { Field, FieldControl, FieldLabel, FieldError } from '@ui-sdk/solid/field'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectItemIndicator,
-  SelectTrigger,
-  SelectValue,
-} from '@ui-sdk/solid/select'
+import { Select, SelectOptions } from '../select/Select'
 import { For, Show, createMemo, createSignal, useContext, onSettled } from 'solid-js'
 
 import { FieldFeedback } from '../account-form/useForm'
@@ -66,22 +59,7 @@ export default function RolePicker(props: { roles: Role[]; value?: string }) {
           defaultValue={initialValue() || undefined}
           required
         >
-          <SelectTrigger class="field-control account-trigger">
-            <SelectValue />
-            <span class="i-lucide-chevron-down size-4 shrink-0" aria-hidden="true" />
-          </SelectTrigger>
-          <SelectContent class="account-options bg-popover text-popover-foreground" sideOffset={6}>
-            <For each={items()} keyed={(item) => item.value}>
-              {(item) => (
-                <SelectItem class="account-option" value={item().value}>
-                  {item().label}
-                  <SelectItemIndicator class="account-check" aria-hidden="true">
-                    <span class="i-lucide-check size-3.5" />
-                  </SelectItemIndicator>
-                </SelectItem>
-              )}
-            </For>
-          </SelectContent>
+          <SelectOptions items={items()} />
         </Select>
         <Show when={feedback('role')}>
           <FieldError match class="field-error" role="alert">
