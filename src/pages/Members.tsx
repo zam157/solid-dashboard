@@ -1,3 +1,4 @@
+import { Show } from 'solid-js'
 import { Can, usePermission } from '../components/permission/Can'
 import { ManageDialog, PasswordField, TextField } from '../components/account-form/AccountForm'
 import DataTable from '../components/data-table/DataTable'
@@ -9,13 +10,14 @@ import { paths } from '../router'
 
 export default function Members() {
   const { state } = useWorkspace()
-  const { any } = usePermission()
+  const { any, can } = usePermission()
   return (
     <DataTable
       table="users"
       label="成员"
       selection={
-        any(['users.enable', 'users.disable', 'users.export'])
+        any(['users.enable', 'users.disable']) ||
+        (can('users.export') && state().flags?.['users.export'] !== false)
           ? (selection) => <MemberActions selection={selection} />
           : undefined
       }
@@ -72,7 +74,7 @@ export default function Members() {
         },
       ]}
     >
-      <Can permission="users.create">
+      <Show when={can('users.create') && state().flags?.['users.create'] !== false}>
         <ManageDialog
           trigger="新增成员"
           title="新增成员"
@@ -90,7 +92,7 @@ export default function Members() {
           </Can>
           <PasswordField />
         </ManageDialog>
-      </Can>
+      </Show>
     </DataTable>
   )
 }

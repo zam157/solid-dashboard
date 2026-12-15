@@ -1,3 +1,6 @@
+import { flags, changeSetting, settings } from './settings'
+import { editCatalog, catalog } from './dictionaries'
+import { editNotice, bulletin } from './notices'
 import { and, count, eq, sql } from 'drizzle-orm'
 import { schemas, parseForm, FormError } from '../lib/forms'
 import { isAvatar } from '../lib/profile'
@@ -55,7 +58,7 @@ export async function workspace(
   const { db } = data
   const visible = can(actor, 'users.read')
   const needsRoles = can(actor, 'users.assignRole') || can(actor, 'users.resetPassword')
-  const [stats, initialUsers, preview, customRoles] = await Promise.all([
+  const [stats, initialUsers, preview, customRoles, currentFlags] = await Promise.all([
     visible
       ? db
           .select({ total: count(), completed: count(sql`nullif(trim(${user.title}),'')`) })
@@ -64,8 +67,10 @@ export async function workspace(
     visible && path === '/users' ? usersPage(data, actor) : undefined,
     visible && path !== '/users' ? previewMembers(data, actor) : [],
     needsRoles ? db.select().from(roles).orderBy(roles.name) : [],
+    flags(data),
   ])
   const result: Workspace = {
+    flags: currentFlags,
     actor,
     users: initialUsers?.rows.slice(0, 5) ?? preview,
     total: stats[0]?.total ?? 0,
@@ -76,6 +81,11 @@ export async function workspace(
           .map(({ id, name }) => ({ id, name }))
       : [],
   }
+  if (path === '/dictionaries' && can(actor, 'dictionaries.read'))
+    result.initial = { dictionaries: await catalog(data, actor) }
+  if (path === '/settings' && can(actor, 'settings.read'))
+    result.initial = { settings: await settings(data, actor) }
+  if (path === '/notices') result.initial = { notices: await bulletin(data, actor) }
   if (initialUsers) result.initial = { users: initialUsers }
   if (visible && path?.startsWith('/users/'))
     result.initial = { member: await findMember(data, actor, path.slice(7)) }
@@ -149,6 +159,11 @@ async function roleFrom(data: Database, actor: Principal, id: string) {
 export async function update(data: Database, actor: Principal, headers: Headers, form: FormData) {
   const action = field(form, 'action')
   const { db, auth } = data
+  if (['dictionary', 'option', 'deleteOption', 'deleteDictionary'].includes(action))
+    return editCatalog(data, actor, action, field(form, 'id', 80, true), form)
+  if (action === 'setting') return changeSetting(data, actor, field(form, 'id'), form)
+  if (['publish', 'readNotice', 'withdraw'].includes(action))
+    return editNotice(data, actor, action, field(form, 'id', 80, true), form)
   if (action === 'enable' || action === 'disable') {
     return changeMemberStatus(data, actor, form, action === 'disable', field(form, 'id'))
   }
@@ -177,6 +192,7 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   if (action === 'role') return saveRole(data, actor, form)
   if (action === 'create') {
     requireAccess(actor, 'users.create')
+    if (!(await flags(data))['users.create']) throw new RequestError('系统已关闭新增成员', 403)
     const { email, name, password, title, role: requested } = parseForm(schemas.create, form)
     const role = requested === 'user' ? 'user' : await roleFrom(data, actor, requested)
     const result = await auth.api.createUser({

@@ -753,3 +753,96 @@ it('limits activity to audit readers and validates period and session scope', as
   expect(denied.status).toBe(403)
   expect(await denied.json()).toEqual({ error: '没有执行此操作的权限' })
 })
+
+it('serves ordered enabled choices and enforces dictionary keys and deletion rules', async () => {
+  const admin = await login()
+  const type = { action: 'dictionary', name: '状态', code: 'status', enabled: 'on' }
+  expect((await admin.manage(type)).status).toBe(200)
+  expect((await admin.manage(type)).status).toBe(400)
+  const option = {
+    action: 'option',
+    dictionary: 'status',
+    label: '正常',
+    value: 'active',
+    enabled: 'on',
+    position: '2',
+  }
+  expect((await admin.manage(option)).status).toBe(200)
+  expect((await admin.manage(option)).status).toBe(400)
+  expect(
+    (await admin.manage({ ...option, value: 'new', label: '新增', position: '1' })).status,
+  ).toBe(200)
+  expect((await admin.manage({ action: 'deleteDictionary', id: 'status' })).status).toBe(400)
+  const choices = async () => (await call('options?code=status', admin.cookie)).json()
+  expect(await choices()).toEqual([
+    { label: '新增', value: 'new' },
+    { label: '正常', value: 'active' },
+  ])
+  expect(
+    (await admin.manage({ action: 'dictionary', code: 'status', name: '状态', id: 'status' }))
+      .status,
+  ).toBe(200)
+  expect(await choices()).toEqual([])
+})
+
+it('enforces business switches on the server and preserves history', async () => {
+  const admin = await login()
+  const toggle = { action: 'setting', id: 'users.create', enabled: 'false' }
+  expect((await admin.manage({ ...toggle, id: 'roles.edit' })).status).toBe(400)
+  expect((await admin.manage(toggle)).status).toBe(200)
+  expect(
+    (await admin.manage({ action: 'create', name: 'A', email: 'a@example.com', password })).status,
+  ).toBe(403)
+  expect((await admin.manage({ ...toggle, id: 'users.export' })).status).toBe(200)
+  expect(
+    (await call('export', admin.cookie, { scope: admin.scope, range: 'filtered' })).status,
+  ).toBe(403)
+  expect((await admin.manage({ ...toggle, enabled: 'true' })).status).toBe(200)
+  const result = await (await call('settings', admin.cookie)).json()
+  expect(result.flags).toEqual({ 'users.create': true, 'users.export': false })
+  expect(result.history).toMatchObject([
+    { key: 'users.create', enabled: true },
+    { key: 'users.export', enabled: false },
+    { key: 'users.create', enabled: false },
+  ])
+})
+
+it('isolates role announcements, withdrawals and first read receipts by account', async () => {
+  const admin = await login()
+  const address = 'reader@example.com'
+  await admin.manage({ action: 'create', name: 'A', email: address, password })
+  const reader = await login(address)
+  for (const endpoint of ['settings', 'dictionaries'])
+    expect((await call(endpoint, reader.cookie)).status).toBe(403)
+  for (const action of [
+    'dictionary',
+    'option',
+    'deleteDictionary',
+    'deleteOption',
+    'setting',
+    'publish',
+    'withdraw',
+  ])
+    expect((await reader.manage({ action, id: 'status' })).status).toBe(403)
+  const post = { action: 'publish', title: '系统维护', body: '请保存工作', category: 'info' }
+  const list = async (cookie: string) => (await (await call('notices', cookie)).json()).notices
+  expect((await admin.manage(post)).status).toBe(400)
+  expect((await admin.manage({ ...post, audience: 'missing' })).status).toBe(400)
+  expect((await admin.manage({ ...post, audience: 'admin' })).status).toBe(200)
+  const [hidden] = await list(admin.cookie)
+  expect(await list(reader.cookie)).toEqual([])
+  expect((await reader.manage({ action: 'readNotice', id: hidden.id })).status).toBe(403)
+  expect((await admin.manage({ ...post, audience: '*' })).status).toBe(200)
+  const [notice] = await list(reader.cookie)
+  expect(notice).toMatchObject({ readAt: null, category: '通知' })
+  const read = { action: 'readNotice', id: notice.id }
+  expect((await reader.manage(read)).status).toBe(200)
+  const [seen] = await list(reader.cookie)
+  expect(seen.readAt).toBeGreaterThan(0)
+  await reader.manage(read)
+  expect(await list(reader.cookie)).toEqual([seen])
+  expect((await list(admin.cookie))[0].readAt).toBeNull()
+  expect((await admin.manage({ action: 'withdraw', id: notice.id })).status).toBe(200)
+  expect(await list(reader.cookie)).toEqual([])
+  expect((await reader.manage(read)).status).toBe(403)
+})

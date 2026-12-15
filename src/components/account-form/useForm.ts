@@ -23,7 +23,9 @@ export function useForm(schema: () => FormSchema | undefined) {
     setErrors(fields)
     onSettled(() => {
       form
-        .querySelector<HTMLElement>('[aria-invalid="true"]:is(input,select,button,[tabindex])')
+        .querySelector<HTMLElement>(
+          '[aria-invalid="true"]:is(input,textarea,select,button,[tabindex])',
+        )
         ?.focus()
     })
   }

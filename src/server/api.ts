@@ -1,3 +1,6 @@
+import { catalog, choices } from './dictionaries'
+import { settings } from './settings'
+import { bulletin } from './notices'
 import { activityReport } from './activity'
 import { APIError } from 'better-auth/api'
 import { downloadMembers } from './memberActions'
@@ -8,6 +11,16 @@ import { usersPage, rolesPage, auditPage, memberNames, findMember } from './tabl
 import { FormError, parseForm, schemas } from '../lib/forms'
 import { identify, update, workspace } from './db'
 import type { Database } from './database'
+
+function returnPath(operation: string) {
+  if (['profile', 'revoke'].includes(operation)) return '/profile'
+  if (operation === 'role') return '/roles'
+  if (operation === 'setting') return '/settings'
+  if (['publish', 'withdraw', 'readNotice'].includes(operation)) return '/notices'
+  if (['dictionary', 'option', 'deleteOption', 'deleteDictionary'].includes(operation))
+    return '/dictionaries'
+  return '/users'
+}
 
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -132,11 +145,7 @@ export async function handleApi(data: Database, request: Request) {
         return new Response(null, {
           status: 303,
           headers: {
-            location: ['profile', 'revoke'].includes(operation)
-              ? '/profile'
-              : operation === 'role'
-                ? '/roles'
-                : '/users',
+            location: returnPath(operation),
           },
         })
       const current = await identify(data, request.headers)
@@ -147,6 +156,10 @@ export async function handleApi(data: Database, request: Request) {
     if (!actor) return json(null, 401)
     const scope = request.headers.get('x-workspace-scope')
     if (scope && scope !== actor.scope) return json(null, 409)
+    if (path === '/api/dictionaries') return json(await catalog(data, actor))
+    if (path === '/api/options') return json(await choices(data, query.get('code') ?? ''))
+    if (path === '/api/settings') return json(await settings(data, actor))
+    if (path === '/api/notices') return json(await bulletin(data, actor))
     if (path === '/api/devices') return json(await listDevices(data, request.headers))
     if (path === '/api/workspace') return json(await workspace(data, actor))
     if (path === '/api/users') return json(await usersPage(data, actor, query))

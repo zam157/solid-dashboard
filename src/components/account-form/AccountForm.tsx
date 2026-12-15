@@ -176,6 +176,7 @@ export function SubmitForm(
 
 type ManageProps = ParentProps<{
   action:
+    | import('../../lib/system').SystemAction
     | 'assign'
     | 'edit'
     | 'reset'
@@ -200,6 +201,9 @@ function manageSchema(action: ManageProps['action'], id?: string) {
   switch (action) {
     case 'role':
       return id ? schemas.updateRole : schemas.role
+    case 'dictionary':
+    case 'option':
+    case 'publish':
     case 'create':
     case 'edit':
     case 'assign':

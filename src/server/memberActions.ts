@@ -1,3 +1,4 @@
+import { flags } from './settings'
 import { inArray } from 'drizzle-orm'
 import { canChangeStatus, type Principal } from '../lib/access'
 import type { Database } from './database'
@@ -67,6 +68,7 @@ function cell(text: string) {
 
 export async function downloadMembers(data: Database, actor: Principal, form: FormData) {
   requireAccess(actor, 'users.export')
+  if (!(await flags(data))['users.export']) throw new RequestError('系统已关闭成员导出', 403)
   const range = form.get('range')
   if (range !== 'selected' && range !== 'filtered') throw new RequestError('请选择导出范围')
   const query = new URLSearchParams()

@@ -34,6 +34,24 @@ function formObject<const T extends v.ObjectEntries>(entries: T) {
 }
 
 export const schemas = {
+  dictionary: formObject({
+    code: v.pipe(
+      required('字典编码', 48),
+      v.regex(/^[a-z][a-z0-9_]*$/, '以小写字母开头，可包含数字和下划线'),
+    ),
+    name: required('字典名称', 40),
+  }),
+  option: formObject({
+    dictionary: required('字典编码', 48),
+    value: required('选项值', 64),
+    label: required('显示名称', 40),
+    position: v.pipe(
+      required('排序', 5),
+      v.regex(/^\d{1,5}$/, '请输入 0 到 99999 的整数'),
+      v.transform(Number),
+    ),
+  }),
+  publish: formObject({ title: required('公告标题', 80), body: required('公告正文', 4000) }),
   login: formObject({ email, password }),
   create: formObject({ name, email, password, title, role: v.optional(role, 'user') }),
   edit: formObject({ name, title, role: v.optional(role) }),

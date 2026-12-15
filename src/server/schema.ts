@@ -120,3 +120,60 @@ export const audit = pgTable(
   },
   (t) => [index('audit_time').on(t.time, t.id)],
 )
+
+export const dictionaries = pgTable('dashboard_dictionary', {
+  code: text().primaryKey(),
+  name: text().notNull(),
+  enabled: boolean().notNull(),
+})
+export const options = pgTable(
+  'dashboard_option',
+  {
+    id: text().primaryKey(),
+    dictionary: text()
+      .notNull()
+      .references(() => dictionaries.code),
+    value: text().notNull(),
+    label: text().notNull(),
+    position: integer().notNull(),
+    enabled: boolean().notNull(),
+  },
+  (t) => [uniqueIndex('option_value').on(t.dictionary, t.value)],
+)
+
+export const settingChanges = pgTable(
+  'dashboard_setting_change',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    key: text().notNull(),
+    enabled: boolean().notNull(),
+    actor: text().notNull(),
+    actorId: text('actor_id').notNull(),
+    time: bigint({ mode: 'number' }).notNull(),
+  },
+  (t) => [index('setting_latest').on(t.key, t.id)],
+)
+
+export const notices = pgTable('dashboard_notice', {
+  id: text().primaryKey(),
+  title: text().notNull(),
+  body: text().notNull(),
+  category: text(),
+  audience: text().array().notNull(),
+  audienceNames: text('audience_names').array().notNull(),
+  author: text().notNull(),
+  authorId: text('author_id').notNull(),
+  time: bigint({ mode: 'number' }).notNull(),
+  withdrawn: boolean().notNull().default(false),
+})
+export const receipts = pgTable(
+  'dashboard_receipt',
+  {
+    noticeId: text('notice_id')
+      .notNull()
+      .references(() => notices.id),
+    userId: userId(),
+    readAt: bigint('read_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [uniqueIndex('notice_reader').on(t.noticeId, t.userId)],
+)

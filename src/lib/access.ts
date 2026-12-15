@@ -1,6 +1,13 @@
+import type { Catalog, Settings, Bulletin, Flags } from './system'
 import type { Page, Tables } from './tables'
 
 export const grants = {
+  'dictionaries.read': '查看字典',
+  'dictionaries.edit': '维护字典和选项',
+  'dictionaries.delete': '删除字典和选项',
+  'settings.read': '查看系统参数',
+  'settings.edit': '修改系统参数',
+  'notices.publish': '发布和撤回本人公告',
   'users.read': '查看成员',
   'users.create': '新增成员',
   'users.edit': '编辑成员资料',
@@ -29,6 +36,13 @@ export const permissionGroups = [
     read: 'roles.read',
     keys: permissions.filter((key) => key.startsWith('roles.')),
   },
+  {
+    label: '字典管理',
+    read: 'dictionaries.read',
+    keys: ['dictionaries.read', 'dictionaries.edit', 'dictionaries.delete'],
+  },
+  { label: '系统参数', read: 'settings.read', keys: ['settings.read', 'settings.edit'] },
+  { label: '通知公告', read: 'notices.publish', keys: ['notices.publish'] },
   { label: '审计日志', read: 'audit.read', keys: ['audit.read'] },
 ] satisfies { label: string; read: Permission; keys: Permission[] }[]
 
@@ -80,12 +94,18 @@ export interface Principal {
 }
 
 export interface Workspace {
+  flags?: Flags
   actor: Principal
   users: Member[]
   roles: Pick<Role, 'id' | 'name'>[]
   total: number
   completed: number
-  initial?: { [K in keyof Tables]?: Page<Tables[K]> } & { member?: Member | null }
+  initial?: { [K in keyof Tables]?: Page<Tables[K]> } & {
+    member?: Member | null
+    dictionaries?: Catalog
+    settings?: Settings
+    notices?: Bulletin
+  }
 }
 
 export function can(actor: Principal, permission: Permission) {
@@ -117,6 +137,8 @@ export function canEdit(actor: Principal, target: Member) {
 
 export function pagePermission(page: unknown): Permission | undefined {
   if (page === 'members' || page === 'member') return 'users.read'
+  if (page === 'dictionaries') return 'dictionaries.read'
+  if (page === 'settings') return 'settings.read'
   if (page === 'audit') return 'audit.read'
   if (page === 'roles') return 'roles.read'
 }

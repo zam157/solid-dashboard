@@ -6,6 +6,9 @@ import UsersLayout from './UsersLayout'
 
 const Profile = lazy(() => import('./Profile'))
 const Overview = lazy(() => import('./Overview'))
+const Dictionaries = lazy(() => import('./Dictionaries'))
+const Settings = lazy(() => import('./Settings'))
+const Notices = lazy(() => import('./Notices'))
 const Audit = lazy(() => import('./Audit'))
 const Roles = lazy(() => import('./Roles'))
 const Members = lazy(() => import('./Members'))
@@ -44,6 +47,27 @@ const pages = [
     label: '个人中心',
     icon: 'i-lucide-circle-user-round',
     render: () => <Profile />,
+  },
+  {
+    page: 'dictionaries',
+    path: String(paths.dictionaries()),
+    label: '字典管理',
+    icon: 'i-lucide-book-open',
+    render: () => <Dictionaries />,
+  },
+  {
+    page: 'settings',
+    path: String(paths.settings()),
+    label: '系统参数',
+    icon: 'i-lucide-settings-2',
+    render: () => <Settings />,
+  },
+  {
+    page: 'notices',
+    path: String(paths.notices()),
+    label: '通知公告',
+    icon: 'i-lucide-megaphone',
+    render: () => <Notices />,
   },
   {
     page: 'audit',

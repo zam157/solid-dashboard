@@ -1,3 +1,4 @@
+import { systemActions } from '../lib/system'
 import { eq } from 'drizzle-orm'
 import { roles, user, audit } from './schema'
 import type { Principal } from '../lib/access'
@@ -6,6 +7,7 @@ import type { Database } from './database'
 export const loginAction = '登录'
 
 const actions: Record<string, string> = {
+  ...systemActions,
   bulkEnable: '批量启用',
   bulkDisable: '批量停用',
   export: '导出成员',
@@ -33,7 +35,8 @@ export async function record(
   const { db } = data
   const action = Object.hasOwn(actions, operation) ? actions[operation] : '未知操作'
   let target = '工作区'
-  if (operation === 'export') {
+  if (Object.hasOwn(systemActions, operation)) target = success && targetId ? targetId : action
+  else if (operation === 'export') {
     target = success ? '成员 · ' + targetId + ' 条' : '成员'
   } else if (operation === 'role') {
     const [role] = await db

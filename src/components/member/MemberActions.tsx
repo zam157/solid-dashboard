@@ -50,7 +50,7 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
   }
   return (
     <>
-      <Show when={can(actor(), 'users.export')}>
+      <Show when={can(actor(), 'users.export') && state().flags?.['users.export'] !== false}>
         <DropdownMenu>
           <DropdownMenuTrigger
             class="button button-sm button-secondary gap-1.5"
