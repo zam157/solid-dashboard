@@ -60,7 +60,7 @@ export default function WorkspaceSearch(props: {
             navigate(path, { scroll: false })
           }}
         >
-          <div class="mx-2 mt-2 flex h-9 items-center gap-2 rounded-lg border border-input bg-accent px-3">
+          <div class="mx-2 mt-2 flex h-8 items-center gap-2 rounded-lg border border-input bg-accent px-3">
             <span class="i-lucide-search muted size-4" aria-hidden="true" />
             <CommandInput
               class="workspace-query h-full min-w-0 flex-1 bg-transparent text-sm"
@@ -85,7 +85,7 @@ export default function WorkspaceSearch(props: {
                     {(tab) => (
                       <CommandItem
                         value={tab.path}
-                        class="workspace-result flex h-9 items-center gap-2 rounded-lg border border-transparent px-3 text-sm font-medium"
+                        class="workspace-result flex h-8 items-center gap-2 rounded-lg border border-transparent px-3 text-sm font-medium"
                       >
                         <span
                           class="i-lucide-arrow-right muted size-4 shrink-0"

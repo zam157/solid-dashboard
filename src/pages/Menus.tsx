@@ -76,7 +76,7 @@ function IconPicker(props: { item: MenuItem; change: (icon: string) => void; dis
         type="button"
         disabled={props.disabled}
         aria-label={'选择图标：' + props.item.label}
-        class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border hover:bg-accent"
+        class="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border hover:bg-accent"
       >
         <span class={['size-4', props.item.icon]} />
       </DropdownMenuTrigger>

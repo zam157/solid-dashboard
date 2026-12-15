@@ -160,11 +160,6 @@ function SidebarNavigation(props: {
                       {item().icon()}
                     </span>
                     <span class="sidebar-label flex-1 truncate">{item().label}</span>
-
-                    <span
-                      class="sidebar-link-chevron i-lucide-chevron-right size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
                   </TooltipTrigger>
                   <TooltipContent side="right" sideOffset={12}>
                     {item().label}

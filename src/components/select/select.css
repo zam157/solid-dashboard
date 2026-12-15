@@ -1,9 +1,8 @@
 .select-trigger {
-  height: 2.25rem;
+  height: var(--control-height);
   border-color: var(--control-outline);
 }
 .select-trigger[data-size='sm'] {
-  height: 2rem;
   padding-inline: 0.625rem;
 }
 .select-trigger [data-slot='select-value'] {

@@ -76,10 +76,6 @@
   inline-size: 1rem;
 }
 
-.sidebar-link-chevron {
-  color: var(--sidebar-muted-foreground);
-}
-
 .sidebar-link[aria-current='page'] {
   font-weight: 600;
 }
