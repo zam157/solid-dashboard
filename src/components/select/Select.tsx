@@ -40,6 +40,7 @@ export function SelectContent(props: Styled<ComponentProps<typeof Primitive.Sele
       sideOffset={4}
       collisionPadding={8}
       {...props}
+      alignItemWithTrigger={props.alignItemWithTrigger ?? true}
       class={[
         'select-content flex flex-col overflow-hidden rounded-lg border border-border bg-popover text-sm text-popover-foreground shadow-md',
         props.class,

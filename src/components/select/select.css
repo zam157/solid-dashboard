@@ -61,3 +61,9 @@
     transition-duration: 100ms;
   }
 }
+
+/* An aligned popup can put a scroll arrow under the stationary pointer. */
+.select-content[data-modality='keyboard']
+  :is([data-slot='select-scroll-up-arrow'], [data-slot='select-scroll-down-arrow']) {
+  pointer-events: none;
+}
