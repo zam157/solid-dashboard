@@ -60,7 +60,6 @@ export function watchSession(scope: string | null, expiresAt?: number) {
     if (event.persisted) reload()
   }
   channel.onmessage = reload
-  const poll = window.setInterval(check, 15000)
   const expiry = expiresAt
     ? window.setTimeout(reload, Math.max(0, expiresAt - Date.now()))
     : undefined
@@ -72,7 +71,6 @@ export function watchSession(scope: string | null, expiresAt?: number) {
     cancelled = true
     channel?.close()
     channel = undefined
-    clearInterval(poll)
     clearTimeout(expiry)
     window.removeEventListener('focus', check)
     window.removeEventListener('online', check)
