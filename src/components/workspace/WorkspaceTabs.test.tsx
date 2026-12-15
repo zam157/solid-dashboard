@@ -266,13 +266,13 @@ it('converts only consumable vertical wheel movement to horizontal tab scrolling
     strip.dispatchEvent(event)
     return event.defaultPrevented
   }
-  expect(wheel({ deltaY: -20 })).toBe(false)
-  expect(wheel({ deltaY: 30 })).toBe(true)
+  expect(wheel({ deltaY: 20 })).toBe(false)
+  expect(wheel({ deltaY: -30 })).toBe(true)
   expect(strip.scrollLeft).toBe(30)
-  expect(wheel({ deltaY: -1, deltaMode: 1 })).toBe(true)
+  expect(wheel({ deltaY: 1, deltaMode: 1 })).toBe(true)
   expect(strip.scrollLeft).toBe(14)
   expect(wheel({ deltaY: 10, ctrlKey: true })).toBe(false)
   expect(wheel({ deltaX: 20, deltaY: 5 })).toBe(false)
   strip.scrollLeft = 300
-  expect(wheel({ deltaY: 20 })).toBe(false)
+  expect(wheel({ deltaY: -20 })).toBe(false)
 })

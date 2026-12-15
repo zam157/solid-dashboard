@@ -19,10 +19,11 @@ export function bindTabWheel(strip: HTMLElement) {
     if (max <= 0) return
     const direction = getComputedStyle(strip).direction === 'rtl' ? -1 : 1
     const position = strip.scrollLeft * direction
-    if (event.deltaY < 0 ? position <= 0 : position >= max - 0.5) return
+    const delta = -event.deltaY
+    if (delta < 0 ? position <= 0 : position >= max - 0.5) return
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1
     event.preventDefault()
-    strip.scrollLeft += direction * event.deltaY * unit
+    strip.scrollLeft += direction * delta * unit
   }
   strip.addEventListener('wheel', wheel, { passive: false })
   return () => strip.removeEventListener('wheel', wheel)
