@@ -1,3 +1,4 @@
+import { buttonVariants } from '../button/Button'
 import { Button } from '@ui-sdk/solid/button'
 import { createSignal, For, Show } from 'solid-js'
 import { can, canChangeStatus, type Member } from '../../lib/access'
@@ -53,7 +54,7 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
       <Show when={can(actor(), 'users.export') && state().flags?.['users.export'] !== false}>
         <DropdownMenu>
           <DropdownMenuTrigger
-            class="button button-sm button-secondary gap-1.5"
+            class={buttonVariants({ variant: 'outline', size: 'sm', class: 'gap-1.5' })}
             disabled={props.selection.disabled || busy() || !props.selection.total}
           >
             <span class="i-lucide-download size-4" aria-hidden="true" />

@@ -1,4 +1,5 @@
-import { Button } from '@ui-sdk/solid/button'
+import { Button, buttonVariants } from '../button/Button'
+import { Button as PrimitiveButton } from '@ui-sdk/solid/button'
 import { For, Show, createSignal, type ParentProps } from 'solid-js'
 import { activityCsv, type ActivityReport, type Period } from '../../lib/activity'
 import { useRead } from '../../lib/workspace'
@@ -113,7 +114,7 @@ export default function ActivitySection(props: ParentProps) {
           <Show
             when={report()}
             fallback={
-              <Button class="button button-primary button-sm gap-1.5" disabled>
+              <Button size="sm" class="gap-1.5" disabled>
                 <span class="i-lucide-download size-4" aria-hidden="true" />
                 导出
               </Button>
@@ -121,7 +122,7 @@ export default function ActivitySection(props: ParentProps) {
           >
             {(value) => (
               <a
-                class="button button-primary button-sm gap-1.5"
+                class={buttonVariants({ size: 'sm', class: 'gap-1.5' })}
                 href={activityCsv(value().rows)}
                 download={`活动统计-${days()}天.csv`}
                 aria-label="导出活动统计 CSV"
@@ -168,7 +169,7 @@ export default function ActivitySection(props: ParentProps) {
             >
               <div role="alert">
                 活动统计加载失败。
-                <Button class="button button-secondary button-sm ml-2" onClick={retry}>
+                <Button variant="outline" size="sm" class="ml-2" onClick={retry}>
                   重试
                 </Button>
               </div>
@@ -184,7 +185,7 @@ export default function ActivitySection(props: ParentProps) {
             </div>
             <div class="muted flex flex-wrap items-center justify-between gap-1 text-xs">
               <p>按北京时间统计，登录账号在所选期间内去重。审计事件含成功和失败记录。</p>
-              <Button
+              <PrimitiveButton
                 class="inline-flex items-center gap-1 hover:text-foreground"
                 disabled={pending()}
                 onClick={retry}
@@ -195,7 +196,7 @@ export default function ActivitySection(props: ParentProps) {
                   class={['i-lucide-refresh-cw size-3', { 'animate-spin': pending() }]}
                   aria-hidden="true"
                 />
-              </Button>
+              </PrimitiveButton>
             </div>
           </div>
         )}

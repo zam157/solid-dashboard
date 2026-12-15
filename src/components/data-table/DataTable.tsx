@@ -1,5 +1,6 @@
-import { Button } from '@ui-sdk/solid/button'
-import { Input } from '@ui-sdk/solid/input'
+import { Button } from '../button/Button'
+import { Button as PrimitiveButton } from '@ui-sdk/solid/button'
+import { Input } from '../input/Input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { For, Show, createEffect, createSignal, createMemo } from 'solid-js'
 import type { JSX } from '@solidjs/web'
@@ -126,7 +127,6 @@ export default function DataTable<K extends TableName>(props: {
         <div class="relative flex w-full max-w-xs items-center">
           <span aria-hidden="true" class="muted i-lucide-search absolute left-3 size-4" />
           <Input
-            class="field-control"
             type="search"
             value={search()}
             maxlength={120}
@@ -155,7 +155,8 @@ export default function DataTable<K extends TableName>(props: {
           {props.selection?.(selection)}
           <ViewSettings view={view} columns={columns()} />
           <Button
-            class="button button-secondary button-sm"
+            variant="outline"
+            size="sm"
             onClick={retry}
             disabled={pending()}
             aria-label="刷新列表"
@@ -225,7 +226,7 @@ export default function DataTable<K extends TableName>(props: {
                   >
                     <Show when={column.sort} fallback={column.label}>
                       {(key) => (
-                        <Button
+                        <PrimitiveButton
                           class="inline-flex items-center gap-1.5"
                           onClick={() => sortBy(key())}
                         >
@@ -241,7 +242,7 @@ export default function DataTable<K extends TableName>(props: {
                             ]}
                             aria-hidden="true"
                           />
-                        </Button>
+                        </PrimitiveButton>
                       )}
                     </Show>
                   </th>
@@ -256,7 +257,7 @@ export default function DataTable<K extends TableName>(props: {
                 <tr>
                   <td colspan={span()} class="h-32 text-center">
                     <span role="alert">加载失败，请检查网络连接。</span>
-                    <Button class="button button-secondary button-sm ml-2" onClick={retry}>
+                    <Button variant="outline" size="sm" class="ml-2" onClick={retry}>
                       重试
                     </Button>
                   </td>
@@ -310,7 +311,8 @@ export default function DataTable<K extends TableName>(props: {
             {current()} / {pages()} 页
           </span>
           <Button
-            class="button button-secondary button-sm"
+            variant="outline"
+            size="icon"
             disabled={pending() || failed() || current() <= 1}
             aria-label="上一页"
             onClick={() => change({ page: current() - 1 })}
@@ -318,7 +320,8 @@ export default function DataTable<K extends TableName>(props: {
             <span aria-hidden="true" class="i-lucide-chevron-left size-4" />
           </Button>
           <Button
-            class="button button-secondary button-sm"
+            variant="outline"
+            size="icon"
             disabled={pending() || failed() || current() >= pages()}
             aria-label="下一页"
             onClick={() => change({ page: current() + 1 })}

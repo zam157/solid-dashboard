@@ -296,6 +296,11 @@ a[download] {
   padding-inline: 0.625rem;
 }
 
+.button-icon {
+  width: var(--control-height);
+  padding: 0;
+}
+
 .button-primary:hover {
   background: var(--primary-hover);
 }
@@ -325,12 +330,12 @@ a[download] {
   color: var(--destructive);
 }
 
-.field-control[data-invalid]:focus {
+.field-control:is([data-invalid], [aria-invalid='true']):focus {
   outline: 3px solid color-mix(in srgb, var(--destructive) 30%, transparent);
   outline-offset: 0;
 }
 
-.field-control[data-invalid] {
+.field-control:is([data-invalid], [aria-invalid='true']) {
   border-color: var(--destructive);
 }
 

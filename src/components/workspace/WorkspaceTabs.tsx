@@ -1,5 +1,6 @@
+import { Button } from '../button/Button'
 import { useNavigate } from '@solidjs/router'
-import { Button } from '@ui-sdk/solid/button'
+import { Button as PrimitiveButton } from '@ui-sdk/solid/button'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
 import {
   Errored,
@@ -43,7 +44,7 @@ function PageContent(props: ParentProps) {
           <section class="panel p-4" role="alert">
             <h1 class="text-lg font-semibold">页面加载失败</h1>
             <p class="muted mt-2">{import.meta.env.DEV ? String(error) : '请稍后重试。'}</p>
-            <Button class="button button-secondary mt-4" onClick={reset}>
+            <Button variant="outline" class="mt-4" onClick={reset}>
               重试
             </Button>
           </section>
@@ -189,14 +190,14 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                       />
                     </Show>
                     <Show when={!pinned(tab().path)}>
-                      <Button
+                      <PrimitiveButton
                         class="workspace-close mr-1 grid size-6 shrink-0 place-items-center rounded-full bg-clip-content p-0.5"
                         disabled={forms.pending(tab().path)}
                         aria-label={`关闭 ${tab().label}`}
                         onClick={() => void run(tab(), 'close')}
                       >
                         <span class="i-lucide-x size-3.5" aria-hidden="true" />
-                      </Button>
+                      </PrimitiveButton>
                     </Show>
                   </MenuContextTrigger>
                   <DropdownMenuContent class="w-42" align="start">

@@ -1,3 +1,4 @@
+import { Badge } from '../components/badge/Badge'
 import { schemas } from '../lib/forms'
 import { DashboardPanel, PageHeader } from '../components/dashboard/Dashboard'
 import {
@@ -26,9 +27,9 @@ export default function Profile() {
                 <p class="truncate font-medium">{actor().name}</p>
                 <p class="muted truncate text-sm">{actor().email}</p>
               </div>
-              <span class="ml-auto max-w-30 truncate rounded-full border border-border px-2 py-0.5 text-xs">
-                {actor().role.name}
-              </span>
+              <Badge variant="outline" class="ml-auto">
+                <span class="max-w-30 truncate">{actor().role.name}</span>
+              </Badge>
             </div>
             <ManageForm action="profile" label="保存资料">
               <AvatarPicker name={actor().name} image={actor().image} />

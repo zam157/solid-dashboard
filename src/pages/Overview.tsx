@@ -1,4 +1,4 @@
-import { Button } from '@ui-sdk/solid/button'
+import { Button } from '../components/button/Button'
 import { PageContext } from '../lib/drafts'
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
 import { For, Show, useContext } from 'solid-js'
@@ -30,7 +30,7 @@ function ReloadedOverview() {
       <Show when={failed()}>
         <p role="alert" class="text-sm">
           概览更新失败。
-          <Button class="button button-secondary button-sm" onClick={retry}>
+          <Button variant="outline" size="sm" onClick={retry}>
             重试
           </Button>
         </p>

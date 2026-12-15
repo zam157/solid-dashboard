@@ -1,3 +1,4 @@
+import { Badge } from '../components/badge/Badge'
 import { Show } from 'solid-js'
 import { ManageDialog, TextField } from '../components/account-form/AccountForm'
 import { PageHeader } from '../components/dashboard/Dashboard'
@@ -58,11 +59,7 @@ export default function Roles() {
           {
             label: '类型',
             sort: 'builtin',
-            cell: (role) => (
-              <span class="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs">
-                {role.builtin ? '内置' : '自定义'}
-              </span>
-            ),
+            cell: (role) => <Badge variant="outline">{role.builtin ? '内置' : '自定义'}</Badge>,
           },
           {
             id: 'permissions',

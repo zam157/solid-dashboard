@@ -1,3 +1,4 @@
+import { buttonVariants } from '../button/Button'
 import {
   AlertDialog,
   AlertDialogClose,
@@ -22,9 +23,11 @@ export function createDiscardDialog() {
                 {state.payload} 中的修改尚未保存，继续操作将丢失这些内容。
               </AlertDialogDescription>
               <div class="mt-5 flex justify-end gap-2">
-                <AlertDialogClose class="button button-secondary">取消</AlertDialogClose>
+                <AlertDialogClose class={buttonVariants({ variant: 'outline' })}>
+                  取消
+                </AlertDialogClose>
                 <AlertDialogClose
-                  class="button button-primary"
+                  class={buttonVariants({})}
                   value="confirm"
                   data-agent-confirm="放弃未保存的修改"
                 >

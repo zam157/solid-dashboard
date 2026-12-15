@@ -1,3 +1,4 @@
+import { buttonVariants } from '../components/button/Button'
 import {
   Dialog,
   DialogClose,
@@ -16,11 +17,11 @@ function Preview(props: { file: FileEntry }) {
   const [open, setOpen] = createSignal(false)
   return (
     <Dialog open={open()} onOpenChange={setOpen}>
-      <DialogTrigger class="button button-sm button-secondary">预览</DialogTrigger>
+      <DialogTrigger class={buttonVariants({ variant: 'outline', size: 'sm' })}>预览</DialogTrigger>
       <DialogContent class="form-dialog panel grid min-w-0 gap-4 p-4 shadow-xl">
         <header class="flex min-w-0 items-center gap-3">
           <DialogTitle class="min-w-0 flex-1 truncate font-medium">{props.file.name}</DialogTitle>
-          <DialogClose class="button button-sm button-secondary">关闭</DialogClose>
+          <DialogClose class={buttonVariants({ variant: 'outline', size: 'sm' })}>关闭</DialogClose>
         </header>
         <Show when={open()}>
           <Show
@@ -132,7 +133,7 @@ export default function Files() {
                   <Preview file={file()} />
                 </Show>
                 <a
-                  class="button button-sm button-secondary"
+                  class={buttonVariants({ variant: 'outline', size: 'sm' })}
                   href={fileUrl(file().id, true)}
                   download={file().name}
                 >

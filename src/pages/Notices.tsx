@@ -1,3 +1,4 @@
+import { buttonVariants } from '../components/button/Button'
 import { Select, SelectOptions } from '../components/select/Select'
 import { FormChanged } from '../lib/drafts'
 import { createMemo, createSignal, For, Show, useContext } from 'solid-js'
@@ -84,14 +85,22 @@ export default function Notices() {
     >
       <div class="flex items-center gap-2">
         <button
-          class="button button-sm button-secondary aria-pressed:bg-accent"
+          class={buttonVariants({
+            variant: 'outline',
+            size: 'sm',
+            class: 'aria-pressed:bg-accent',
+          })}
           aria-pressed={!unreadOnly() ? 'true' : 'false'}
           onClick={() => setUnreadOnly(false)}
         >
           全部 {notices().length}
         </button>
         <button
-          class="button button-sm button-secondary aria-pressed:bg-accent"
+          class={buttonVariants({
+            variant: 'outline',
+            size: 'sm',
+            class: 'aria-pressed:bg-accent',
+          })}
           aria-pressed={unreadOnly() ? 'true' : 'false'}
           onClick={() => setUnreadOnly(true)}
         >

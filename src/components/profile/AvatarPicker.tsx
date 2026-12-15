@@ -1,3 +1,4 @@
+import { buttonVariants } from '../button/Button'
 import { Radio, RadioGroup } from '@ui-sdk/solid/radio'
 import { avatarUrl, avatarLimit, imageTypes } from '../../lib/files'
 import { For, Show, useContext, createSignal, createEffect, onSettled } from 'solid-js'
@@ -104,7 +105,7 @@ export default function AvatarPicker(props: { name: string; image?: string | nul
         />
         <button
           type="button"
-          class="button button-sm button-secondary gap-2"
+          class={buttonVariants({ variant: 'outline', size: 'sm', class: 'gap-2' })}
           onClick={() => input.click()}
         >
           <span aria-hidden="true" class="i-lucide-upload size-4" />

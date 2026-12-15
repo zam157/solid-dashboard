@@ -1,4 +1,5 @@
-import { Button } from '@ui-sdk/solid/button'
+import { Button, buttonVariants } from '../button/Button'
+import { Button as PrimitiveButton } from '@ui-sdk/solid/button'
 import {
   Dialog,
   DialogTrigger,
@@ -6,7 +7,7 @@ import {
   DialogContent,
   DialogClose,
 } from '@ui-sdk/solid/dialog'
-import { Input } from '@ui-sdk/solid/input'
+import { Input } from '../input/Input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { createSignal, For, Show } from 'solid-js'
 import { densities, type Views } from './views'
@@ -28,7 +29,10 @@ export default function ViewSettings(props: {
         setRemoving('')
       }}
     >
-      <DialogTrigger class="button button-secondary button-sm gap-2" aria-label="表格视图">
+      <DialogTrigger
+        class={buttonVariants({ variant: 'outline', size: 'sm', class: 'gap-2' })}
+        aria-label="表格视图"
+      >
         <span class="i-lucide-settings-2 size-4" aria-hidden="true" />
         视图
       </DialogTrigger>
@@ -103,7 +107,7 @@ export default function ViewSettings(props: {
             <For each={props.view.views()}>
               {(view) => (
                 <div class="flex items-center gap-1">
-                  <Button
+                  <PrimitiveButton
                     class="min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-left hover:bg-accent"
                     onClick={() => {
                       props.view.apply(view.layout)
@@ -112,20 +116,20 @@ export default function ViewSettings(props: {
                     }}
                   >
                     {view.name}
-                  </Button>
+                  </PrimitiveButton>
                   <Show
                     when={removing() === view.name}
                     fallback={
-                      <Button
+                      <PrimitiveButton
                         class="muted grid size-7 place-items-center rounded-md hover:bg-accent"
                         aria-label={'删除 ' + view.name}
                         onClick={() => setRemoving(view.name)}
                       >
                         <span class="i-lucide-trash-2 size-4" aria-hidden="true" />
-                      </Button>
+                      </PrimitiveButton>
                     }
                   >
-                    <Button
+                    <PrimitiveButton
                       class="text-xs text-destructive"
                       onClick={() => {
                         props.view.remove(view.name)
@@ -134,10 +138,10 @@ export default function ViewSettings(props: {
                       }}
                     >
                       确认删除
-                    </Button>
-                    <Button class="muted ml-2 text-xs" onClick={() => setRemoving('')}>
+                    </PrimitiveButton>
+                    <PrimitiveButton class="muted ml-2 text-xs" onClick={() => setRemoving('')}>
                       取消
-                    </Button>
+                    </PrimitiveButton>
                   </Show>
                 </div>
               )}
@@ -154,14 +158,14 @@ export default function ViewSettings(props: {
               }}
             >
               <Input
-                class="field-control min-w-0 flex-1"
+                class="min-w-0 flex-1"
                 aria-label="视图名称"
                 placeholder="输入视图名称"
                 maxlength={32}
                 value={name()}
                 onValueChange={setName}
               />
-              <Button type="submit" class="button button-primary" disabled={!label()}>
+              <Button type="submit" disabled={!label()}>
                 {exists() ? '更新视图' : '保存视图'}
               </Button>
             </form>
@@ -173,7 +177,8 @@ export default function ViewSettings(props: {
           </div>
           <div class="flex items-center justify-between">
             <Button
-              class="button button-secondary button-sm"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 props.view.reset()
                 setName('')
@@ -181,7 +186,7 @@ export default function ViewSettings(props: {
             >
               恢复默认
             </Button>
-            <DialogClose class="button button-primary button-sm">完成</DialogClose>
+            <DialogClose class={buttonVariants({ size: 'sm' })}>完成</DialogClose>
           </div>
         </div>
       </DialogContent>

@@ -1,5 +1,5 @@
+import { Button } from '../components/button/Button'
 import { Show, createEffect } from 'solid-js'
-import { Button } from '@ui-sdk/solid/button'
 import MemberAvatar from '../components/member/MemberAvatar'
 import {
   ManageDialog,
@@ -51,7 +51,7 @@ export default function MemberDetail(props: { id: string }) {
       <Show when={failed()}>
         <div role="alert">
           读取成员失败。
-          <Button class="button button-secondary" onClick={retry}>
+          <Button variant="outline" onClick={retry}>
             重试
           </Button>
         </div>

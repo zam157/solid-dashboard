@@ -1,5 +1,5 @@
+import { Button } from '../components/button/Button'
 import { Select, SelectOptions } from '../components/select/Select'
-import { Button } from '@ui-sdk/solid/button'
 import { createMemo, createSignal, For, onSettled, Show, untrack } from 'solid-js'
 import { DashboardPanel, PageHeader } from '../components/dashboard/Dashboard'
 import {
@@ -27,7 +27,9 @@ function Action(props: { label: string; icon: string; disabled?: boolean; run: (
       type="button"
       title={props.label}
       aria-label={props.label}
-      class="inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-accent disabled:opacity-35"
+      variant="ghost"
+      size="icon"
+      class="shrink-0"
       disabled={props.disabled}
       onClick={() => props.run()}
     >
@@ -181,7 +183,8 @@ export default function Menus() {
             </Show>
             <Button
               type="button"
-              class="button button-sm button-secondary"
+              variant="outline"
+              size="sm"
               disabled={pending()}
               onClick={() => edit(defaultLayout())}
             >
@@ -189,7 +192,8 @@ export default function Menus() {
             </Button>
             <Button
               type="button"
-              class="button button-sm button-secondary"
+              variant="outline"
+              size="sm"
               disabled={!dirty() || pending()}
               onClick={() => edit(saved.layout)}
             >
@@ -197,18 +201,16 @@ export default function Menus() {
             </Button>
             <Button
               type="button"
-              class="button button-sm button-secondary gap-2"
+              variant="outline"
+              size="sm"
+              class="gap-2"
               disabled={pending() || layout().groups.length >= 20}
               onClick={addGroup}
             >
               <span class="i-lucide-folder-plus size-4" />
               新增分组
             </Button>
-            <Button
-              type="submit"
-              class="button button-sm button-primary"
-              disabled={!dirty() || pending()}
-            >
+            <Button type="submit" size="sm" disabled={!dirty() || pending()}>
               {pending() ? '保存中…' : '保存更改'}
             </Button>
           </div>

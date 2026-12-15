@@ -1,3 +1,4 @@
+import { buttonVariants } from '../button/Button'
 import { Show, type ParentProps } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { PageHeader } from '../dashboard/Dashboard'
@@ -16,7 +17,7 @@ export default function SystemPage(
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="button button-secondary button-sm"
+            class={buttonVariants({ variant: 'outline', size: 'sm' })}
             disabled={props.resource.pending()}
             onClick={() => props.resource.retry()}
             aria-label={'刷新' + props.title}

@@ -1,3 +1,4 @@
+import { Button, buttonVariants } from '../button/Button'
 import {
   Dialog,
   DialogTrigger,
@@ -7,9 +8,8 @@ import {
   DialogDescription,
 } from '@ui-sdk/solid/dialog'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
-import { Button } from '@ui-sdk/solid/button'
 import { Field, FieldLabel, FieldError } from '@ui-sdk/solid/field'
-import { Input } from '@ui-sdk/solid/input'
+import { Input } from '../input/Input'
 import { createSignal, Show, onSettled, useContext, type ParentProps } from 'solid-js'
 import { FormChanged, useFormDraft } from '../../lib/drafts'
 import { createDiscardDialog } from '../workspace/DiscardDialog'
@@ -32,7 +32,6 @@ export function TextField(props: {
     <Field class="grid min-w-0 gap-2" name={props.name} invalid={message() ? true : undefined}>
       <FieldLabel class="field-label">{props.label}</FieldLabel>
       <Input
-        class="field-control"
         type={props.type ?? 'text'}
         defaultValue={props.value}
         required={!props.optional}
@@ -152,17 +151,18 @@ export function SubmitForm(
       </Show>
       <div class={['flex items-center gap-3', { 'justify-end mt-2': props.dialog }]}>
         <Show when={props.dialog}>
-          <DialogClose type="button" class="button button-secondary" disabled={pending()}>
+          <DialogClose
+            type="button"
+            class={buttonVariants({ variant: 'outline' })}
+            disabled={pending()}
+          >
             取消
           </DialogClose>
         </Show>
         <Button
           type="submit"
-          class={[
-            'button gap-2',
-            props.secondary ? 'button-secondary' : 'button-primary',
-            { 'w-full': props.wide },
-          ]}
+          variant={props.secondary ? 'outline' : 'default'}
+          class={props.wide ? 'w-full gap-2' : 'gap-2'}
           disabled={pending()}
         >
           {pending() ? '处理中…' : props.label}
@@ -306,10 +306,11 @@ export function ManageDialog(
         </span>
       </Show>
       <DialogTrigger
-        class={[
-          'button button-sm shrink-0',
-          props.secondary ? 'button-secondary' : 'button-primary',
-        ]}
+        class={buttonVariants({
+          variant: props.secondary ? 'outline' : 'default',
+          size: 'sm',
+          class: 'shrink-0',
+        })}
       >
         {props.trigger}
       </DialogTrigger>

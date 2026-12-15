@@ -1,4 +1,4 @@
-import { Button } from '@ui-sdk/solid/button'
+import { Button } from '../button/Button'
 import { For, Show } from 'solid-js'
 import type { LoginSession } from '../../lib/profile'
 import { useRead } from '../../lib/workspace'
@@ -21,11 +21,7 @@ export default function Devices() {
     <DashboardPanel
       title="登录设备"
       actions={
-        <Button
-          class="button button-sm button-secondary gap-2"
-          disabled={pending()}
-          onClick={retry}
-        >
+        <Button variant="outline" size="sm" class="gap-2" disabled={pending()} onClick={retry}>
           <span class="i-lucide-refresh-cw size-3.5" aria-hidden="true" />
           刷新
         </Button>
