@@ -36,3 +36,20 @@ test('Wind4 scales all seven rounded utilities from the configured radius', asyn
   }
   expect(css).toContain('--radius-4xl: calc(var(--radius) * 2.6)')
 })
+
+test('scroll fades generate scroll timelines, logical edges, custom sizes and an opt-out', async () => {
+  const uno = await createGenerator({ presets: [presetWind4(), presetShadcn()] })
+  const { css, matched } = await uno.generate(
+    'scroll-fade scroll-fade-y scroll-fade-x scroll-fade-l scroll-fade-r scroll-fade-t scroll-fade-b scroll-fade-s scroll-fade-e scroll-fade-6 scroll-fade-s-[15%] md:scroll-fade-none',
+  )
+  expect(matched.size).toBe(12)
+  expect(css).toContain('@property --scroll-fade-s')
+  expect(css).toContain('scroll(self inline)')
+  expect(css).toContain('scroll(self y)')
+  expect(css).toContain('scroll(self x)')
+  expect(css).toContain('.scroll-fade-x:dir(rtl)')
+  expect(css).toContain('--scroll-fade-size:calc(var(--spacing, 0.25rem) * 6)')
+  expect(css).toContain('--scroll-fade-s-size:15%')
+  expect(css).toContain('--scroll-fade-mask:none')
+  expect(css).toContain('@supports not (animation-timeline: scroll())')
+})

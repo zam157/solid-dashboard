@@ -1,9 +1,9 @@
 import { bindDrag, dragThreshold } from '@ui-sdk/core'
 import { createSignal, onSettled } from 'solid-js'
+import { animateChange, followPointer } from './tabMotion'
 import type { TabState } from './tabState'
 
 export function createTabReorder(state: TabState) {
-  const [target, setTarget] = createSignal<string>()
   const [message, setMessage] = createSignal('')
   let stop: (() => void) | undefined
   onSettled(() => () => stop?.())
@@ -19,8 +19,11 @@ export function createTabReorder(state: TabState) {
   function drag(event: PointerEvent, element: HTMLElement, from: string) {
     if (event.button !== 0 || !event.isPrimary || from === state.home.path) return
     const strip = element.closest<HTMLElement>('.workspace-strip')
-    if (!strip) return
+    const source = element.closest<HTMLElement>('[data-tab-path]')
+    if (!strip || !source) return
     stop?.()
+    let target: string | undefined
+    const preview = followPointer(strip, source, event)
     stop = bindDrag(element, event, {
       threshold: dragThreshold,
       cancelOnEscape: true,
@@ -28,14 +31,19 @@ export function createTabReorder(state: TabState) {
         const bounds = strip.getBoundingClientRect()
         if (x < bounds.left + 24) strip.scrollLeft -= 16
         if (x > bounds.right - 24) strip.scrollLeft += 16
-        const item = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-tab-path]')
-        const to = item?.dataset.tabPath
-        setTarget(item && strip.contains(item) && to && state.movable(from, to) ? to : undefined)
+        const to = preview.hit(x, y, bounds)
+        target = to && state.movable(from, to) ? to : undefined
+        preview.move(x, target)
       },
       onEnd: (_, cancelled) => {
-        const to = target()
-        if (to && !cancelled) move(from, to)
-        setTarget(undefined)
+        if (!source.hasAttribute('data-dragging')) return
+        const scrollLeft = strip.scrollLeft
+        onSettled(() => {
+          strip.scrollLeft = scrollLeft
+        })
+        animateChange(strip)
+        preview.reset()
+        if (target && !cancelled) move(from, target)
       },
     })
   }
@@ -47,11 +55,13 @@ export function createTabReorder(state: TabState) {
     const index = state.tabs().findIndex((tab) => tab.path === path)
     const to = state.tabs()[index + (event.key === 'ArrowLeft' ? -1 : 1)]
     if (!to || !state.movable(path, to.path)) return
+    const strip = element.closest<HTMLElement>('.workspace-strip')
+    if (strip) animateChange(strip)
     move(path, to.path)
     onSettled(() => {
       element.focus({ preventScroll: true })
       element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     })
   }
-  return { drag, keyboard, target, message }
+  return { drag, keyboard, message }
 }

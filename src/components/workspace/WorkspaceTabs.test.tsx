@@ -256,3 +256,23 @@ it('closes ordinary tabs with the middle button and respects pinned tabs and dra
   expect(await screen.findByText('首页内容')).toBeVisible()
   expect(history.get()).toBe('/')
 })
+
+it('converts only consumable vertical wheel movement to horizontal tab scrolling', async () => {
+  setup()
+  const strip = await screen.findByRole('tablist')
+  Object.defineProperties(strip, { clientWidth: { value: 300 }, scrollWidth: { value: 600 } })
+  function wheel(init: WheelEventInit) {
+    const event = new WheelEvent('wheel', { cancelable: true, ...init })
+    strip.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(wheel({ deltaY: -20 })).toBe(false)
+  expect(wheel({ deltaY: 30 })).toBe(true)
+  expect(strip.scrollLeft).toBe(30)
+  expect(wheel({ deltaY: -1, deltaMode: 1 })).toBe(true)
+  expect(strip.scrollLeft).toBe(14)
+  expect(wheel({ deltaY: 10, ctrlKey: true })).toBe(false)
+  expect(wheel({ deltaX: 20, deltaY: 5 })).toBe(false)
+  strip.scrollLeft = 300
+  expect(wheel({ deltaY: 20 })).toBe(false)
+})

@@ -1,3 +1,4 @@
+import { scrollFadeCSS, scrollFadeRules } from './uno-scroll-fade.ts'
 import type { Theme } from '@unocss/preset-wind4'
 import type { Preset } from 'unocss'
 
@@ -49,9 +50,11 @@ export function presetShadcn({ radius = '0.625rem', colors }: ShadcnOptions = {}
 
   return {
     name: 'shadcn',
+    rules: scrollFadeRules,
     preflights: [
       {
         getCSS: () => `
+          ${scrollFadeCSS}
           :root {
             color-scheme: light dark;
             --radius: ${radius};
