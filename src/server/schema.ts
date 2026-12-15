@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
+  bytea,
   index,
   integer,
   jsonb,
@@ -176,4 +177,25 @@ export const receipts = pgTable(
     readAt: bigint('read_at', { mode: 'number' }).notNull(),
   },
   (t) => [uniqueIndex('notice_reader').on(t.noticeId, t.userId)],
+)
+
+export const files = pgTable(
+  'dashboard_file',
+  {
+    id: text().primaryKey(),
+    userId: userId(),
+    name: text().notNull(),
+    mime: text().notNull(),
+    size: integer().notNull(),
+    time: bigint({ mode: 'number' }).notNull(),
+    avatar: boolean().notNull(),
+    content: bytea().notNull(),
+    preview: bytea(),
+  },
+  (t) => [
+    index('file_owner_time').on(t.userId, t.time),
+    uniqueIndex('one_avatar_per_user')
+      .on(t.userId)
+      .where(sql`${t.avatar}`),
+  ],
 )

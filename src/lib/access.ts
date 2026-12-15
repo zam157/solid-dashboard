@@ -2,6 +2,10 @@ import type { Catalog, Settings, Bulletin, Flags } from './system'
 import type { Page, Tables } from './tables'
 
 export const grants = {
+  'files.read': '查看与下载本人文件',
+  'files.upload': '上传文件',
+  'files.delete': '删除文件',
+  'files.all': '访问所有成员的文件',
   'dictionaries.read': '查看字典',
   'dictionaries.edit': '维护字典和选项',
   'dictionaries.delete': '删除字典和选项',
@@ -40,6 +44,11 @@ export const permissionGroups = [
     label: '字典管理',
     read: 'dictionaries.read',
     keys: ['dictionaries.read', 'dictionaries.edit', 'dictionaries.delete'],
+  },
+  {
+    label: '文件管理',
+    read: 'files.read',
+    keys: ['files.read', 'files.upload', 'files.delete', 'files.all'],
   },
   { label: '系统参数', read: 'settings.read', keys: ['settings.read', 'settings.edit'] },
   { label: '通知公告', read: 'notices.publish', keys: ['notices.publish'] },
@@ -104,6 +113,7 @@ export interface Workspace {
     member?: Member | null
     dictionaries?: Catalog
     settings?: Settings
+    files?: import('./files').FileEntry[]
     notices?: Bulletin
   }
 }
@@ -139,6 +149,7 @@ export function pagePermission(page: unknown): Permission | undefined {
   if (page === 'members' || page === 'member') return 'users.read'
   if (page === 'dictionaries') return 'dictionaries.read'
   if (page === 'settings') return 'settings.read'
+  if (page === 'files') return 'files.read'
   if (page === 'audit') return 'audit.read'
   if (page === 'roles') return 'roles.read'
 }

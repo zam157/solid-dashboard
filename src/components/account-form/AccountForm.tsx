@@ -85,6 +85,7 @@ export function SubmitForm(
       ref={draft.ref}
       class="grid gap-3"
       method="post"
+      enctype="multipart/form-data"
       action={props.path}
       novalidate={!!props.schema}
       onInput={(event) => {
@@ -117,7 +118,9 @@ export function SubmitForm(
             return switchSession()
           }
           await props.onSave(fields)
-          for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]'))
+          for (const input of form.querySelectorAll<HTMLInputElement>(
+            'input[type="password"],input[type="file"]',
+          ))
             input.value = ''
           savedValues = submitted
           setSaved(true)

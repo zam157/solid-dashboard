@@ -1,3 +1,5 @@
+import { manageFile, listFiles, saveProfile } from './files'
+import { avatarUrl } from '../lib/files'
 import { flags, changeSetting, settings } from './settings'
 import { editCatalog, catalog } from './dictionaries'
 import { editNotice, bulletin } from './notices'
@@ -41,7 +43,7 @@ export async function identify(data: Database, headers: Headers): Promise<Princi
   return {
     id: user.id,
     name: user.name,
-    image: isAvatar(user.image) ? user.image : null,
+    image: isAvatar(user.image) || avatarUrl(user.image) ? user.image : null,
     title: user.title ?? '',
     email: user.email,
     role,
@@ -85,6 +87,8 @@ export async function workspace(
     result.initial = { dictionaries: await catalog(data, actor) }
   if (path === '/settings' && can(actor, 'settings.read'))
     result.initial = { settings: await settings(data, actor) }
+  if (path === '/files' && can(actor, 'files.read'))
+    result.initial = { files: await listFiles(data, actor) }
   if (path === '/notices') result.initial = { notices: await bulletin(data, actor) }
   if (initialUsers) result.initial = { users: initialUsers }
   if (visible && path?.startsWith('/users/'))
@@ -170,21 +174,9 @@ export async function update(data: Database, actor: Principal, headers: Headers,
   if (action === 'bulkEnable' || action === 'bulkDisable') {
     return changeMemberStatus(data, actor, form, action === 'bulkDisable')
   }
-  if (action === 'profile') {
-    if (form.get('id') || form.has('role') || form.has('email'))
-      throw new RequestError('只能修改本人的姓名、简介和头像', 403)
-    const { avatar, name, title } = parseForm(schemas.profile, form)
-    await db
-      .update(user)
-      .set({
-        name,
-        title,
-        image: avatar === 'initials' ? null : avatar,
-        updatedAt: new Date(),
-      })
-      .where(eq(user.id, actor.id))
-    return actor.id
-  }
+  if (action === 'uploadFile' || action === 'deleteFile')
+    return manageFile(data, actor, form, action === 'deleteFile')
+  if (action === 'profile') return saveProfile(data, actor, form)
   if (action === 'revoke') {
     await revokeDevice(data, headers, field(form, 'id'))
     return actor.id

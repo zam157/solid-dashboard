@@ -210,6 +210,7 @@
 }
 
 .member-avatar {
+  overflow: hidden;
   display: inline-grid;
   flex: none;
   place-items: center;

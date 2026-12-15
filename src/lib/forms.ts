@@ -56,7 +56,14 @@ export const schemas = {
   create: formObject({ name, email, password, title, role: v.optional(role, 'user') }),
   edit: formObject({ name, title, role: v.optional(role) }),
   assign: formObject({ role }),
-  profile: formObject({ name, title, avatar: v.custom<AvatarKey>(isAvatar, '请选择预设头像') }),
+  profile: formObject({
+    name,
+    title,
+    avatar: v.custom<AvatarKey | 'uploaded'>(
+      (value) => value === 'uploaded' || isAvatar(value),
+      '请选择预设头像',
+    ),
+  }),
   role: formObject({ name: roleName }),
   updateRole: formObject({ name: v.optional(roleName) }),
   reset: formObject({ password }),

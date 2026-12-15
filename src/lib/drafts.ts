@@ -42,7 +42,9 @@ export function createDraftRegistry() {
 
 function snapshot(form: HTMLFormElement) {
   const values = new FormData(form)
-  for (const field of form.querySelectorAll<HTMLInputElement>('input[type="password"]'))
+  for (const field of form.querySelectorAll<HTMLInputElement>(
+    'input[type="password"],input[type="file"]',
+  ))
     values.delete(field.name)
   return JSON.stringify([...values])
 }
@@ -58,9 +60,9 @@ export function useFormDraft(onDirty: (value: boolean) => void) {
     if (disposed || initial === undefined) return
     const dirty =
       snapshot(form) !== initial ||
-      Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')).some(
-        (input) => input.value !== '',
-      )
+      Array.from(
+        form.querySelectorAll<HTMLInputElement>('input[type="password"],input[type="file"]'),
+      ).some((input) => input.value !== '')
     onDirty(dirty)
     page?.report(key, dirty || pending ? { dirty, pending } : undefined)
   }

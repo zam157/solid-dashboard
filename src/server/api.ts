@@ -1,3 +1,5 @@
+import { listFiles, fileResponse } from './files'
+import { readForm } from './files/upload'
 import { catalog, choices } from './dictionaries'
 import { settings } from './settings'
 import { bulletin } from './notices'
@@ -15,6 +17,7 @@ import type { Database } from './database'
 function returnPath(operation: string) {
   if (['profile', 'revoke'].includes(operation)) return '/profile'
   if (operation === 'role') return '/roles'
+  if (operation === 'uploadFile' || operation === 'deleteFile') return '/files'
   if (operation === 'setting') return '/settings'
   if (['publish', 'withdraw', 'readNotice'].includes(operation)) return '/notices'
   if (['dictionary', 'option', 'deleteOption', 'deleteDictionary'].includes(operation))
@@ -96,12 +99,14 @@ export async function handleApi(data: Database, request: Request) {
         contentType !== 'application/x-www-form-urlencoded'
       )
         return json(null, 415)
-      const form = await request.formData()
+
       if (
         !['/api/login', '/api/logout', '/api/password', '/api/manage', '/api/export'].includes(path)
       )
         return json(null, 404)
       const actor = path === '/api/login' ? null : await identify(data, request.headers)
+      if (!actor && path === '/api/manage') return json(null, 401)
+      const form = await readForm(request)
       const operation = path === '/api/manage' ? textField(form, 'action') : path.slice(5)
       let target = ['password', 'profile', 'revoke'].includes(operation)
         ? actor?.id
@@ -156,6 +161,9 @@ export async function handleApi(data: Database, request: Request) {
     if (!actor) return json(null, 401)
     const scope = request.headers.get('x-workspace-scope')
     if (scope && scope !== actor.scope) return json(null, 409)
+    if (path === '/api/files') return json(await listFiles(data, actor))
+    if (path === '/api/file' || path === '/api/avatar')
+      return await fileResponse(data, actor, query, path === '/api/avatar')
     if (path === '/api/dictionaries') return json(await catalog(data, actor))
     if (path === '/api/options') return json(await choices(data, query.get('code') ?? ''))
     if (path === '/api/settings') return json(await settings(data, actor))

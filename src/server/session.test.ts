@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { activityReport } from './activity'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -845,4 +846,105 @@ it('isolates role announcements, withdrawals and first read receipts by account'
   expect((await admin.manage({ action: 'withdraw', id: notice.id })).status).toBe(200)
   expect(await list(reader.cookie)).toEqual([])
   expect((await reader.manage(read)).status).toBe(403)
+})
+
+function sendFile(actor: Awaited<ReturnType<typeof login>>, file: File, avatar = false) {
+  const body = new FormData()
+  body.set('scope', actor.scope)
+  body.set('action', avatar ? 'profile' : 'uploadFile')
+  body.set(avatar ? 'photo' : 'file', file)
+  if (avatar) {
+    body.set('avatar', 'uploaded')
+    body.set('name', 'Reader')
+  }
+  return handleApi(
+    data,
+    new Request(origin + '/api/manage', {
+      method: 'POST',
+      headers: { origin, cookie: actor.cookie },
+      body,
+    }),
+  )
+}
+
+it('keeps uploaded files private, serves text safely and checks deletion scope', async () => {
+  const admin = await login()
+  const wrongExtension = new File(['hello'], 'test.html', { type: 'text/plain' })
+  expect((await sendFile(admin, wrongExtension)).status).toBe(400)
+  const text = new File(['<script>test</script>'], '说明.txt', { type: 'text/plain' })
+  expect((await sendFile(admin, text)).status).toBe(200)
+  const [file] = await (await call('files', admin.cookie)).json()
+  expect(file.name).toBe('说明.txt')
+  expect(file.content).toBeUndefined()
+  const path = 'file?id=' + file.id
+  expect((await call(path)).status).toBe(401)
+  const preview = await call(path, admin.cookie)
+  expect(preview.headers.get('content-type')).toContain('text/plain')
+  expect(await preview.text()).toBe(await text.text())
+  const download = await call(path + '&download=1', admin.cookie)
+  expect(download.headers.get('content-disposition')).toContain('attachment')
+  expect(await download.text()).toBe(await text.text())
+  const address = 'files@example.com'
+  await admin.manage({ action: 'create', name: 'Reader', email: address, password })
+  const reader = await login(address)
+  expect((await call(path, reader.cookie)).status).toBe(403)
+  expect((await sendFile(reader, text)).status).toBe(403)
+  const body = new URLSearchParams({ scope: admin.scope, action: 'role', name: '文件用户' })
+  for (const grant of ['files.upload', 'files.delete']) body.append('permissions', grant)
+  const saved = await handleApi(
+    data,
+    new Request(origin + '/api/manage', {
+      method: 'POST',
+      headers: { cookie: admin.cookie, origin },
+      body,
+    }),
+  )
+  const workspace = await saved.json()
+  const role = workspace.roles.find((r: { name: string }) => r.name === '文件用户')
+  const target = workspace.users.find((u: { email: string }) => u.email === address)
+  await admin.manage({ action: 'assign', id: target.id, role: role.id })
+  const limited = await login(address)
+  expect(await (await call('files', limited.cookie)).json()).toEqual([])
+  expect((await call(path + '&download=1', limited.cookie)).status).toBe(404)
+  const remove = { action: 'deleteFile', id: file.id }
+  expect((await limited.manage(remove)).status).toBe(404)
+  expect((await sendFile(limited, text)).status).toBe(200)
+  expect(await (await call('files', admin.cookie)).json()).toHaveLength(2)
+  expect((await admin.manage(remove)).status).toBe(200)
+  expect((await call(path, admin.cookie)).status).toBe(404)
+})
+
+it('validates and replaces personal avatars separately from file permissions', async () => {
+  const admin = await login()
+  const address = 'avatar@example.com'
+  await admin.manage({ action: 'create', name: 'Reader', email: address, password })
+  const reader = await login(address)
+  const bogus = new File(['fake'], 'test.png', { type: 'image/png' })
+  expect((await sendFile(reader, bogus, true)).status).toBe(400)
+  expect((await sendFile(admin, bogus)).status).toBe(400)
+  const huge = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })
+  expect((await sendFile(reader, huge, true)).status).toBe(413)
+  const bytes = await sharp({ create: { width: 400, height: 100, channels: 3, background: 'red' } })
+    .png()
+    .toBuffer()
+  const photo = new File([new Uint8Array(bytes)], 'photo.png', { type: 'image/png' })
+  const result = await sendFile(reader, photo, true)
+  expect(result.status).toBe(200)
+  const { actor } = await result.json()
+  const id = actor.image.slice(7)
+  const path = 'avatar?id=' + id
+  expect((await call(path)).status).toBe(401)
+  expect((await call('file?id=' + id, admin.cookie)).status).toBe(404)
+  expect(await (await call('files', admin.cookie)).json()).toEqual([])
+  const image = await call(path, admin.cookie)
+  expect(await sharp(await image.arrayBuffer()).metadata()).toMatchObject({
+    width: 256,
+    height: 256,
+    format: 'webp',
+  })
+  const profile = { action: 'profile', name: 'Reader', avatar: 'uploaded' }
+  expect((await reader.manage(profile)).status).toBe(200)
+  expect((await admin.manage(profile)).status).toBe(400)
+  expect((await reader.manage({ ...profile, avatar: 'cat' })).status).toBe(200)
+  expect((await call(path, reader.cookie)).status).toBe(404)
 })

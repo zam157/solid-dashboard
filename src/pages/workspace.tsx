@@ -9,6 +9,7 @@ const Overview = lazy(() => import('./Overview'))
 const Dictionaries = lazy(() => import('./Dictionaries'))
 const Settings = lazy(() => import('./Settings'))
 const Notices = lazy(() => import('./Notices'))
+const Files = lazy(() => import('./Files'))
 const Audit = lazy(() => import('./Audit'))
 const Roles = lazy(() => import('./Roles'))
 const Members = lazy(() => import('./Members'))
@@ -61,6 +62,13 @@ const pages = [
     label: '系统参数',
     icon: 'i-lucide-settings-2',
     render: () => <Settings />,
+  },
+  {
+    page: 'files',
+    path: String(paths.files()),
+    label: '文件管理',
+    icon: 'i-lucide-folder-open',
+    render: () => <Files />,
   },
   {
     page: 'notices',

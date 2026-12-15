@@ -1,4 +1,5 @@
-import { Avatar, AvatarFallback } from '@ui-sdk/solid/avatar'
+import { avatarUrl } from '../../lib/files'
+import { Avatar, AvatarFallback, AvatarImage } from '@ui-sdk/solid/avatar'
 import { Show } from 'solid-js'
 import { isAvatar, type AvatarKey } from '../../lib/profile'
 
@@ -32,6 +33,9 @@ export default function MemberAvatar(props: {
       data-large={props.large ? '' : undefined}
       aria-hidden="true"
     >
+      <Show when={avatarUrl(props.image)}>
+        {(src) => <AvatarImage src={src()} alt="" class="size-full object-cover" />}
+      </Show>
       <AvatarFallback class="grid place-items-center">
         <Show when={icons[preset()]} fallback={initials()}>
           <span class={[icons[preset()], 'text-[1.5em]']} />
