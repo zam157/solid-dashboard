@@ -3,10 +3,9 @@ import { PageContext } from '../lib/drafts'
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
 import { For, Show, useContext } from 'solid-js'
 
-import { DashboardPanel, PageHeader, StatCard } from '../components/dashboard/Dashboard'
+import { PageHeader, StatCard } from '../components/dashboard/Dashboard'
 import ActivitySection from '../components/dashboard/ActivitySection'
 import MemberAvatar from '../components/member/MemberAvatar'
-import MemberList from '../components/member/MemberList'
 import { can, type Workspace } from '../lib/access'
 import { useRead, useWorkspace } from '../lib/workspace'
 import { paths } from '../router'
@@ -46,7 +45,6 @@ function ReloadedOverview() {
 function OverviewContent(props: { snapshot: Workspace }) {
   const state = () => props.snapshot
   const actor = () => state().actor
-  const users = () => state().users
   const visible = () => can(actor(), 'users.read')
   return (
     <div class="overview grid grid-cols-1 gap-4">
@@ -69,51 +67,6 @@ function OverviewContent(props: { snapshot: Workspace }) {
           </Show>
         </ActivitySection>
       </Show>
-      <div class={['grid grid-cols-1 gap-4', { 'overview-content': visible() }]}>
-        <Show when={visible()}>
-          <DashboardPanel
-            title="团队成员"
-            actions={
-              <a
-                class="muted inline-flex items-center gap-1.5 text-xs hover:text-foreground"
-                href={paths.users()}
-              >
-                查看全部 <span class="i-lucide-arrow-right size-3.5" aria-hidden="true" />
-              </a>
-            }
-          >
-            <MemberList members={users().slice(0, 5)} />
-          </DashboardPanel>
-        </Show>
-        <DashboardPanel
-          title="当前账号"
-          actions={
-            <span class="session-status" data-signed-in="">
-              已登录
-            </span>
-          }
-        >
-          <div class="session-body grid gap-4">
-            <div class="flex items-center gap-3">
-              <MemberAvatar image={actor().image} name={actor().name} />
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium">{actor().name}</p>
-                <p class="muted truncate text-xs">{actor().email}</p>
-              </div>
-            </div>
-            <div class="flex items-center justify-between gap-3 border-t border-border pt-4 text-sm">
-              <span class="muted shrink-0">角色</span>
-              <span class="truncate">{actor().role.name}</span>
-            </div>
-            <a
-              class="action-link inline-flex w-fit items-center gap-1 text-sm"
-              href={paths.profile()}
-            >
-              个人中心 <span class="i-lucide-arrow-right size-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        </DashboardPanel>
-      </div>
     </div>
   )
 }

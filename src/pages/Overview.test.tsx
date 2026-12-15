@@ -45,7 +45,7 @@ it('never requests activity or renders the export for readers', async () => {
   expect(screen.queryByText('近期活动')).toBeNull()
 })
 
-it('keeps the account visible during errors and exports only after successful retry', async () => {
+it('keeps member stats visible during errors and exports only after successful retry', async () => {
   const totals = { logins: 0, accounts: 0 }
   const rows = Array.from({ length: 30 }, (_, i) => ({
     ...totals,
@@ -68,7 +68,9 @@ it('keeps the account visible during errors and exports only after successful re
   vi.stubGlobal('fetch', fetch)
   overview(true)
   expect(await screen.findByRole('alert')).toHaveTextContent('活动统计加载失败')
-  expect(screen.getByText('当前账号')).toBeVisible()
+  expect(screen.getByText('团队成员')).toBeVisible()
+  expect(screen.queryByRole('region', { name: '团队成员' })).toBeNull()
+  expect(screen.queryByText('当前账号')).toBeNull()
   expect(screen.queryByRole('link', { name: '导出活动统计 CSV' })).toBeNull()
   screen.getByRole('button', { name: '重试' }).click()
   expect(await screen.findByText('此期间暂无审计记录')).toBeVisible()

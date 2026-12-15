@@ -10,8 +10,8 @@
 | 颜色、圆角和快捷样式 | [主题预设](../../../../uno-preset-shadcn.ts)、[样式配置](../../../../uno.config.ts)                                                                                                                     | 确认角色有对应工具类。面板外观已有 `panel`，主操作已有 `button-primary`。                                         |
 | 页面和表单的共享样式 | [App.css](../../../../src/App.css)                                                                                                                                                                      | 查找页头、按钮、输入、焦点、状态及容器断点。                                                                      |
 | 页头、内容区和指标   | [Dashboard.tsx](../../../../src/components/dashboard/Dashboard.tsx)                                                                                                                                     | `PageHeader` 放标题与页面级操作，`DashboardPanel` 放区块标题与局部操作，`StatCard` 放标签、数值、图标和补充信息。 |
-| 时间范围和趋势       | [PeriodPicker](../../../../src/components/dashboard/PeriodPicker.tsx)、[TrafficChart](../../../../src/components/dashboard/TrafficChart.tsx)                                                            | 当前选择器支持 7、14、30 天。趋势图展示访问量和独立访客。其他业务先核对数据含义。                                 |
-| 成员和账号           | [MemberList](../../../../src/components/member/MemberList.tsx)、[MemberAvatar](../../../../src/components/member/MemberAvatar.tsx)、[RolePicker](../../../../src/components/role-picker/RolePicker.tsx) | 概览使用紧凑的成员列表。头像有文字回退。角色选择器保留表单标签。                                                  |
+| 时间范围和趋势       | [PeriodPicker](../../../../src/components/dashboard/PeriodPicker.tsx)、[ActivityChart](../../../../src/components/dashboard/ActivityChart.tsx)                                                            | 当前选择器支持 7、14、30 天。趋势图展示审计事件和成功登录。其他业务先核对数据含义。                                 |
+| 成员和账号           | [MemberAvatar](../../../../src/components/member/MemberAvatar.tsx)、[RolePicker](../../../../src/components/role-picker/RolePicker.tsx) | 概览的团队成员指标展示人数和头像。头像有文字回退。角色选择器保留表单标签。                                                  |
 | 业务表格与表单       | [DataTable](../../../../src/components/data-table/DataTable.tsx)、[AccountForm](../../../../src/components/account-form/AccountForm.tsx)                                                                | 成员、角色和审计页共用服务端分页表格。新增和编辑操作可使用 ManageDialog。                                         |
 | 应用外壳与侧栏       | [侧栏指南](../../dashboard-sidebar/SKILL.md)                                                                                                                                                            | 侧栏的页面列表、折叠、移动端导航和焦点行为以专门指南为准。                                                        |
 
@@ -31,6 +31,6 @@
 
 ## 实例检查
 
-以[首页](../../../../src/pages/Overview.tsx)为例，导出属于页头，查看全部属于成员区块。切换时间范围应联动访问量、日均访客、趋势和导出，成员数与简介完成率保持当前值。区分演示统计与实际成员资料。
+以[首页](../../../../src/pages/Overview.tsx)为例，导出属于页头。切换时间范围应联动登录次数、去重账号数、趋势、近期活动和导出，成员数与简介完成率保持当前值。
 
 以[成员页](../../../../src/pages/Members.tsx)为例，复用同一列表，保留姓名、简介、头像回退和详情入口。检查长姓名、无简介、空列表和窄屏布局。
