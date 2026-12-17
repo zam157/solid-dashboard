@@ -5,8 +5,10 @@ import {
   DialogTrigger,
   DialogTitle,
   DialogContent,
+  DialogHeader,
+  DialogFooter,
   DialogClose,
-} from '@ui-sdk/solid/dialog'
+} from '../dialog/Dialog'
 import { Input } from '../input/Input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { createSignal, For, Show } from 'solid-js'
@@ -36,17 +38,11 @@ export default function ViewSettings(props: {
         <span class="i-lucide-settings-2 size-4" aria-hidden="true" />
         视图
       </DialogTrigger>
-      <DialogContent class="form-dialog panel p-5 shadow-xl">
-        <div class="flex items-center justify-between">
-          <DialogTitle class="font-semibold">表格视图</DialogTitle>
-          <DialogClose
-            class="grid size-7 place-items-center rounded-md hover:bg-accent"
-            aria-label="关闭视图设置"
-          >
-            <span class="i-lucide-x size-4" aria-hidden="true" />
-          </DialogClose>
-        </div>
-        <div class="mt-4 grid gap-4 text-sm">
+      <DialogContent closeLabel="关闭视图设置">
+        <DialogHeader>
+          <DialogTitle>表格视图</DialogTitle>
+        </DialogHeader>
+        <div class="grid gap-4 text-sm">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-medium">行密度</span>
             <SegmentedControl
@@ -175,20 +171,21 @@ export default function ViewSettings(props: {
                 : '浏览器存储不可用，布局仅在当前页面生效。'}
             </p>
           </div>
-          <div class="flex items-center justify-between">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                props.view.reset()
-                setName('')
-              }}
-            >
-              恢复默认
-            </Button>
-            <DialogClose class={buttonVariants({ size: 'sm' })}>完成</DialogClose>
-          </div>
         </div>
+        <DialogFooter>
+          <Button
+            class="me-auto"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              props.view.reset()
+              setName('')
+            }}
+          >
+            恢复默认
+          </Button>
+          <DialogClose class={buttonVariants({ size: 'sm' })}>完成</DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

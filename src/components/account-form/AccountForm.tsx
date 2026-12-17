@@ -3,10 +3,12 @@ import {
   Dialog,
   DialogTrigger,
   DialogContent,
+  DialogHeader,
+  DialogFooter,
   DialogClose,
   DialogTitle,
   DialogDescription,
-} from '@ui-sdk/solid/dialog'
+} from '../dialog/Dialog'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
 import { Field, FieldLabel, FieldError } from '@ui-sdk/solid/field'
 import { Input } from '../input/Input'
@@ -79,6 +81,23 @@ export function SubmitForm(
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
+  const actions = () => (
+    <>
+      <Button
+        type="submit"
+        variant={props.secondary ? 'outline' : 'default'}
+        class={props.wide ? 'w-full gap-2' : 'gap-2'}
+        disabled={pending()}
+      >
+        {pending() ? '处理中…' : props.label}
+      </Button>
+      <Show when={saved()}>
+        <span class="muted text-xs" role="status">
+          已保存
+        </span>
+      </Show>
+    </>
+  )
   return (
     <form
       ref={draft.ref}
@@ -149,8 +168,8 @@ export function SubmitForm(
           {error() || validation.feedback('form')}
         </p>
       </Show>
-      <div class={['flex items-center gap-3', { 'justify-end mt-2': props.dialog }]}>
-        <Show when={props.dialog}>
+      <Show when={props.dialog} fallback={<div class="flex items-center gap-3">{actions()}</div>}>
+        <DialogFooter>
           <DialogClose
             type="button"
             class={buttonVariants({ variant: 'outline' })}
@@ -158,21 +177,9 @@ export function SubmitForm(
           >
             取消
           </DialogClose>
-        </Show>
-        <Button
-          type="submit"
-          variant={props.secondary ? 'outline' : 'default'}
-          class={props.wide ? 'w-full gap-2' : 'gap-2'}
-          disabled={pending()}
-        >
-          {pending() ? '处理中…' : props.label}
-        </Button>
-        <Show when={saved()}>
-          <span class="muted text-xs" role="status">
-            已保存
-          </span>
-        </Show>
-      </div>
+          {actions()}
+        </DialogFooter>
+      </Show>
     </form>
   )
 }
@@ -314,9 +321,11 @@ export function ManageDialog(
       >
         {props.trigger}
       </DialogTrigger>
-      <DialogContent class="form-dialog panel p-5 shadow-xl">
-        <DialogTitle class="text-lg font-semibold">{props.title}</DialogTitle>
-        <DialogDescription class="muted mt-1 mb-4 text-sm">{props.description}</DialogDescription>
+      <DialogContent closeDisabled={pending()}>
+        <DialogHeader>
+          <DialogTitle>{props.title}</DialogTitle>
+          <DialogDescription>{props.description}</DialogDescription>
+        </DialogHeader>
         <ManageForm
           action={props.action}
           id={props.id}

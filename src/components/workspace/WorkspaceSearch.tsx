@@ -15,7 +15,7 @@ import {
   DialogShortcut,
   DialogTitle,
   DialogTrigger,
-} from '@ui-sdk/solid/dialog'
+} from '../dialog/Dialog'
 import { createMemo, createSignal, For } from 'solid-js'
 import type { WorkspaceTab } from './WorkspaceTabs'
 
@@ -52,7 +52,11 @@ export default function WorkspaceSearch(props: {
         <span class="hidden md:inline">搜索</span>
         <DialogShortcut class="hidden rounded border border-border px-1 text-xs md:inline" />
       </DialogTrigger>
-      <DialogContent class="form-dialog workspace-palette bg-popover text-popover-foreground shadow-xl">
+      <DialogContent
+        unstyled
+        showCloseButton={false}
+        class="workspace-palette bg-popover text-popover-foreground"
+      >
         <DialogTitle class="sr-only">搜索页面</DialogTitle>
         <Command
           onAction={(path) => {

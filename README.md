@@ -118,6 +118,10 @@ CSV 使用当前图表的同一份数据，包含日期、成功登录次数、�
 
 ## 样式与检查
 
+[Dialog](src/components/dialog/Dialog.tsx) 组合使用 `DialogTrigger`、`DialogContent`、`DialogHeader`、`DialogTitle`、`DialogDescription` 和 `DialogFooter`。内容区支持 `sm`、`default` 和 `lg` 三种尺寸。自定义关闭入口时设置 `showCloseButton={false}`。表单继续使用 `ManageDialog` 管理提交与草稿。
+
+[AlertDialog](src/components/alert-dialog/AlertDialog.tsx) 用于需要明确确认的操作，搭配 `AlertDialogCancel` 和 `AlertDialogAction`。需要等待确认结果时可参考 [放弃修改确认框](src/components/workspace/DiscardDialog.tsx)。
+
 [Select](src/components/select/Select.tsx) 基于 ui-sdk。简单列表使用 `<Select items={items} name="role"><SelectOptions items={items} label="角色" /></Select>`，每项包含 `value`、`label` 和可选的 `disabled`。已有 `FieldLabel` 时可省略 `label`。分组列表可组合 `SelectTrigger`、`SelectValue`、`SelectContent`、`SelectGroup`、`SelectLabel`、`SelectItem` 和 `SelectSeparator`。触发器支持 `size="sm"`。弹层默认将选中项与触发器对齐。需要沿触发器边缘展开时，使用 `<SelectContent alignItemWithTrigger={false}>`。
 
 - UnoCSS 使用 Wind4 和本地 shadcn 预设，支持 `bg-primary`、`text-muted-foreground`、`border-border` 等语义工具类。[本地预设](uno-preset-shadcn.ts)内置 [shadcn Neutral](https://ui.shadcn.com/docs/theming)，[uno.config.ts](uno.config.ts) 覆盖项目配色。顶栏可选择亮色、暗色或跟随系统，默认暗色。选择保存在当前浏览器的 `dashboard-theme` Cookie 中。跟随系统时由 CSS 的 `color-scheme` 和 `light-dark()` 实时匹配系统偏好。

@@ -1,11 +1,11 @@
 import { buttonVariants } from '../components/button/Button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@ui-sdk/solid/dialog'
+} from '../components/dialog/Dialog'
 import { createSignal, For, Show } from 'solid-js'
 import { ManageDialog } from '../components/account-form/AccountForm'
 import { Can } from '../components/permission/Can'
@@ -18,11 +18,10 @@ function Preview(props: { file: FileEntry }) {
   return (
     <Dialog open={open()} onOpenChange={setOpen}>
       <DialogTrigger class={buttonVariants({ variant: 'outline', size: 'sm' })}>预览</DialogTrigger>
-      <DialogContent class="form-dialog panel grid min-w-0 gap-4 p-4 shadow-xl">
-        <header class="flex min-w-0 items-center gap-3">
-          <DialogTitle class="min-w-0 flex-1 truncate font-medium">{props.file.name}</DialogTitle>
-          <DialogClose class={buttonVariants({ variant: 'outline', size: 'sm' })}>关闭</DialogClose>
-        </header>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle class="truncate">{props.file.name}</DialogTitle>
+        </DialogHeader>
         <Show when={open()}>
           <Show
             when={props.file.mime === 'text/plain'}

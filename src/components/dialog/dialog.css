@@ -1,0 +1,56 @@
+.dialog-content {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(var(--dialog-width, 27rem), 100% - 2rem);
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: start;
+  white-space: normal;
+}
+.dialog-content[data-size='sm'] {
+  --dialog-width: 24rem;
+}
+.dialog-content[data-size='lg'] {
+  --dialog-width: 42rem;
+}
+.dialog-content::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+.dialog-content[data-has-close] > .dialog-header {
+  padding-inline-end: 2rem;
+}
+.dialog-header :is([data-slot='dialog-title'], [data-slot='alert-dialog-title']) {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dialog-header :is([data-slot='dialog-description'], [data-slot='alert-dialog-description']) {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-content {
+    transition:
+      opacity 150ms ease-out,
+      scale 150ms ease-out;
+  }
+  .dialog-content::backdrop {
+    transition: opacity 150ms ease-out;
+  }
+  .dialog-content:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    scale: 0.97;
+  }
+  .dialog-content:is([data-starting-style], [data-ending-style])::backdrop {
+    opacity: 0;
+  }
+  .dialog-content[data-ending-style],
+  .dialog-content[data-ending-style]::backdrop {
+    transition-duration: 100ms;
+  }
+}
