@@ -1,3 +1,4 @@
+import { SearchInput } from '../components/input/Input'
 import { buttonVariants } from '../components/button/Button'
 import {
   Dialog,
@@ -87,12 +88,11 @@ export default function Files() {
       }
     >
       <div class="flex items-center gap-3">
-        <input
-          type="search"
+        <SearchInput
           aria-label="搜索文件"
           placeholder="搜索文件名"
-          class="field-control max-w-xs"
-          onInput={(event) => setQuery(event.currentTarget.value)}
+          value={query()}
+          onValueChange={setQuery}
         />
         <span class="muted shrink-0 text-xs">{rows().length} 个文件</span>
       </div>

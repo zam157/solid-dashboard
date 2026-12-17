@@ -1,6 +1,6 @@
 import { Button } from '../button/Button'
 import { Button as PrimitiveButton } from '@ui-sdk/solid/button'
-import { Input } from '../input/Input'
+import { SearchInput } from '../input/Input'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { For, Show, createEffect, createSignal, createMemo } from 'solid-js'
 import type { JSX } from '@solidjs/web'
@@ -124,17 +124,13 @@ export default function DataTable<K extends TableName>(props: {
   return (
     <section class="grid min-w-0 gap-3" aria-label={props.label}>
       <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex w-full max-w-xs items-center">
-          <span aria-hidden="true" class="muted i-lucide-search absolute left-3 size-4" />
-          <Input
-            type="search"
-            value={search()}
-            maxlength={120}
-            onValueChange={(value) => setSearch(value)}
-            placeholder={props.placeholder}
-            aria-label={'搜索' + props.label}
-          />
-        </div>
+        <SearchInput
+          value={search()}
+          maxlength={120}
+          onValueChange={(value) => setSearch(value)}
+          placeholder={props.placeholder}
+          aria-label={'搜索' + props.label}
+        />
         <SegmentedControl
           class="period-picker inline-flex rounded-md border border-input"
           aria-label={'筛选' + props.label}
