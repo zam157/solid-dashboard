@@ -1,3 +1,4 @@
+import { toast } from '../toast/Toast'
 import { Button, buttonVariants } from '../button/Button'
 import {
   Dialog,
@@ -80,7 +81,6 @@ export function SubmitForm(
   let submitting = false
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal('')
-  const [saved, setSaved] = createSignal(false)
   const actions = () => (
     <>
       <Button
@@ -91,11 +91,6 @@ export function SubmitForm(
       >
         {pending() ? '处理中…' : props.label}
       </Button>
-      <Show when={saved()}>
-        <span class="muted text-xs" role="status">
-          已保存
-        </span>
-      </Show>
     </>
   )
   return (
@@ -109,7 +104,6 @@ export function SubmitForm(
       onInput={(event) => {
         validation.update(event.currentTarget)
         setError('')
-        setSaved(false)
         draft.update()
       }}
       onChange={(event) => {
@@ -122,7 +116,6 @@ export function SubmitForm(
         const form = event.currentTarget
         const fields = new FormData(form)
         setError('')
-        setSaved(false)
         if (!validation.attempt(form, fields)) return
         if (props.schema && !form.reportValidity()) return
         const submitted = draft.start()
@@ -141,7 +134,7 @@ export function SubmitForm(
           ))
             input.value = ''
           savedValues = submitted
-          setSaved(true)
+          if (!props.dialog) toast.success('已保存')
         } catch (error) {
           if (error instanceof FormError) validation.show(form, error.fields)
           else setError(error instanceof Error ? error.message : '操作失败，请重试')
@@ -153,14 +146,7 @@ export function SubmitForm(
         }
       }}
     >
-      <FormChanged
-        value={() =>
-          onSettled(() => {
-            setSaved(false)
-            draft.update()
-          })
-        }
-      >
+      <FormChanged value={() => onSettled(() => draft.update())}>
         <FieldFeedback value={validation.feedback}>{props.children}</FieldFeedback>
       </FormChanged>
       <Show when={error() || validation.feedback('form')}>
@@ -274,18 +260,34 @@ export function CheckField(props: {
   )
 }
 
+const successMessages: Partial<Record<ManageProps['action'], string>> = {
+  uploadFile: '文件已上传',
+  deleteFile: '文件已删除',
+  publish: '公告已发布',
+  withdraw: '公告已撤回',
+  create: '成员已创建',
+  role: '角色已保存',
+  setting: '系统参数已更新',
+  dictionary: '字典已保存',
+  option: '字典选项已保存',
+  deleteDictionary: '字典已删除',
+  deleteOption: '字典选项已删除',
+  reset: '密码已重置',
+  disable: '账号已停用',
+  revoke: '登录会话已撤销',
+}
+
 export function ManageDialog(
   props: ManageProps & { trigger: string; title: string; description: string },
 ) {
   const [open, setOpen] = createSignal(false)
   const [pending, setPending] = createSignal(false)
-  const [saved, setSaved] = createSignal(false)
   const { confirm, DiscardDialog } = createDiscardDialog()
   let dirty = false
   function done() {
     dirty = false
     setOpen(false)
-    setSaved(true)
+    toast.success(successMessages[props.action] ?? '操作成功')
     props.onSaved?.()
   }
   return (
@@ -303,15 +305,9 @@ export function ManageDialog(
           })
           return
         }
-        setSaved(false)
         setOpen(next)
       }}
     >
-      <Show when={saved()}>
-        <span role="status" class="muted text-xs">
-          已保存
-        </span>
-      </Show>
       <DialogTrigger
         class={buttonVariants({
           variant: props.secondary ? 'outline' : 'default',

@@ -1,13 +1,15 @@
+import { toast } from '../components/toast/Toast'
 import { Button } from '../components/button/Button'
 import { Select, SelectOptions } from '../components/select/Select'
 import { createMemo, createSignal, For, onSettled, Show, untrack } from 'solid-js'
 import { DashboardPanel, PageHeader } from '../components/dashboard/Dashboard'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/dropdown-menu/DropdownMenu'
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverClose,
+  PopoverTrigger,
+} from '../components/popover/Popover'
 import { usePermission } from '../components/permission/Can'
 import { useFormDraft } from '../lib/drafts'
 import {
@@ -73,30 +75,35 @@ function swap<T>(values: T[], from: number, to: number) {
 
 function IconPicker(props: { item: MenuItem; change: (icon: string) => void; disabled: boolean }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Popover>
+      <PopoverTrigger
         type="button"
         disabled={props.disabled}
         aria-label={'选择图标：' + props.item.label}
         class="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border hover:bg-accent"
       >
         <span class={['size-4', props.item.icon]} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" class="grid grid-cols-6">
-        <For each={Object.entries(menuIcons)}>
-          {([icon, name]) => (
-            <DropdownMenuItem
-              aria-label={name}
-              title={name}
-              class={['justify-center', { 'bg-accent': icon === props.item.icon }]}
-              onSelect={() => props.change(icon)}
-            >
-              <span class={['size-4', icon]} />
-            </DropdownMenuItem>
-          )}
-        </For>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverTrigger>
+      <PopoverContent align="start">
+        <PopoverTitle class="mb-2 text-xs font-medium text-muted-foreground">选择图标</PopoverTitle>
+        <div class="grid grid-cols-6 gap-1">
+          <For each={Object.entries(menuIcons)}>
+            {([icon, name]) => (
+              <PopoverClose
+                aria-label={name}
+                title={name}
+                type="button"
+                aria-pressed={icon === props.item.icon ? 'true' : 'false'}
+                class="grid size-8 place-items-center rounded-md hover:bg-accent aria-pressed:bg-accent"
+                onClick={() => props.change(icon)}
+              >
+                <span class={['size-4', icon]} />
+              </PopoverClose>
+            )}
+          </For>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -113,14 +120,12 @@ export default function Menus() {
   const [dirty, setDirty] = createSignal(false)
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal('')
-  const [success, setSuccess] = createSignal(false)
   const draft = useFormDraft(setDirty)
 
   function edit(changes: Partial<MenuLayout>) {
     if (!editable() || pending()) return
     setLayout({ ...layout(), ...changes })
     setError('')
-    setSuccess(false)
     onSettled(() => draft.update())
   }
   function change(item: MenuItem, fields: Partial<MenuItem>) {
@@ -155,7 +160,7 @@ export default function Menus() {
       await save(fields)
       saved = { revision: saved.revision + 1, layout: layout() }
       ok = true
-      setSuccess(true)
+      toast.success('菜单配置已保存')
     } catch (e) {
       setError(e instanceof Error ? e.message : '保存失败，请重试')
     } finally {
@@ -176,11 +181,6 @@ export default function Menus() {
       <PageHeader title="菜单管理">
         <Show when={editable()} fallback={<span class="muted">只读</span>}>
           <div class="flex flex-wrap items-center gap-2">
-            <Show when={success()}>
-              <span role="status" class="muted text-xs">
-                已保存
-              </span>
-            </Show>
             <Button
               type="button"
               variant="outline"

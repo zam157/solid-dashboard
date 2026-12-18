@@ -5,6 +5,7 @@ import { useRouteMatches } from '@solidjs/router'
 import { createMemo, createSignal, onSettled, Show, type ParentProps } from 'solid-js'
 import { env } from 'virtual:solid-env/client'
 
+import { Toaster } from './components/toast/Toast'
 import ThemeToggle from './components/theme-toggle/ThemeToggle'
 import WorkspaceTabs from './components/workspace/WorkspaceTabs'
 import MemberAvatar from './components/member/MemberAvatar'
@@ -161,6 +162,7 @@ function DashboardShell(props: ParentProps<{ initial: Workspace }>) {
           </Show>
         </WorkspaceTabs>
       </Sidebar>
+      <Toaster />
     </WorkspaceContext>
   )
 }

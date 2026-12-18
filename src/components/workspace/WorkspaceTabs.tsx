@@ -14,14 +14,14 @@ import {
 } from 'solid-js'
 
 import type { JSX } from '@solidjs/web'
-import { MenuContextTrigger } from '@ui-sdk/solid/menu'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../dropdown-menu/DropdownMenu'
+  ContextMenuTrigger,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuButton,
+} from '../context-menu/ContextMenu'
 import { PageContext } from '../../lib/drafts'
 import { createDiscardDialog } from './DiscardDialog'
 import type { TabState, CloseMode } from './tabState'
@@ -128,8 +128,8 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
           >
             <For each={tabs()} keyed={(tab) => tab.path}>
               {(tab) => (
-                <DropdownMenu>
-                  <MenuContextTrigger
+                <ContextMenu>
+                  <ContextMenuTrigger
                     data-tab-path={tab().path}
                     onMouseDown={(event) => {
                       // Prevent middle-button autoscroll before auxclick.
@@ -176,12 +176,12 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                         />
                       </Show>
                     </TabsTab>
-                    <DropdownMenuTrigger
+                    <ContextMenuButton
                       class="workspace-more grid size-6 shrink-0 place-items-center rounded-full"
                       aria-label={tab().label + ' 标签页操作'}
                     >
                       <span class="i-lucide-ellipsis size-4" aria-hidden="true" />
-                    </DropdownMenuTrigger>
+                    </ContextMenuButton>
                     <Show when={pinned(tab().path) && tab().path !== state.home.path}>
                       <span
                         class="i-lucide-pin muted mr-2 size-3.5 shrink-0"
@@ -199,9 +199,9 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                         <span class="i-lucide-x size-3.5" aria-hidden="true" />
                       </PrimitiveButton>
                     </Show>
-                  </MenuContextTrigger>
-                  <DropdownMenuContent class="w-42" align="start">
-                    <DropdownMenuItem
+                  </ContextMenuTrigger>
+                  <ContextMenuContent class="w-42" align="start">
+                    <ContextMenuItem
                       disabled={
                         forms.pending(tab().path) ||
                         !state.cache().some((entry) => entry.tab.path === tab().path)
@@ -212,8 +212,8 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                     >
                       <span class="i-lucide-refresh-cw muted size-4" aria-hidden="true" />
                       刷新
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    </ContextMenuItem>
+                    <ContextMenuItem
                       disabled={tab().path === state.home.path}
                       onSelect={() => state.togglePin(tab().path)}
                     >
@@ -225,9 +225,9 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                         aria-hidden="true"
                       />
                       {pinned(tab().path) ? '取消固定' : '固定标签页'}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem
                       disabled={disabled(tab().path, 'close')}
                       onSelect={() => {
                         void run(tab(), 'close')
@@ -235,8 +235,8 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                     >
                       <span class="i-lucide-x muted size-4" aria-hidden="true" />
                       关闭
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    </ContextMenuItem>
+                    <ContextMenuItem
                       disabled={disabled(tab().path, 'others')}
                       onSelect={() => {
                         void run(tab(), 'others')
@@ -244,8 +244,8 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                     >
                       <span class="i-lucide-copy-x muted size-4" aria-hidden="true" />
                       关闭其他标签页
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    </ContextMenuItem>
+                    <ContextMenuItem
                       disabled={disabled(tab().path, 'right')}
                       onSelect={() => {
                         void run(tab(), 'right')
@@ -253,9 +253,9 @@ export default function WorkspaceTabs(props: ParentProps<{ state: TabState }>) {
                     >
                       <span class="i-lucide-arrow-right-to-line muted size-4" aria-hidden="true" />
                       关闭右侧标签页
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                    </ContextMenuItem>
+                  </ContextMenuContent>
+                </ContextMenu>
               )}
             </For>
           </TabsList>

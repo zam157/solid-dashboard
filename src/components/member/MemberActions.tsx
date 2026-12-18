@@ -1,3 +1,4 @@
+import { toast } from '../toast/Toast'
 import { buttonVariants } from '../button/Button'
 import { Button } from '@ui-sdk/solid/button'
 import { createSignal, For, Show } from 'solid-js'
@@ -15,7 +16,6 @@ import {
 export default function MemberActions(props: { selection: Selection<Member> }) {
   const { state } = useWorkspace()
   const [busy, setBusy] = createSignal(false)
-  const [error, setError] = createSignal('')
   const actor = () => state().actor
   const selected = () => props.selection.rows
   const targets = (disable: boolean) =>
@@ -23,7 +23,6 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
   async function download(range: 'selected' | 'filtered') {
     if (busy() || props.selection.disabled) return
     setBusy(true)
-    setError('')
     const fields = new FormData()
     fields.set('scope', actor().scope)
     fields.set('range', range)
@@ -42,9 +41,10 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
       link.href = url
       link.download = range === 'selected' ? '选中成员.csv' : '筛选成员.csv'
       link.click()
+      toast.success('成员文件已生成', { description: link.download })
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '导出失败，请重试')
+      toast.error(err instanceof Error ? err.message : '导出失败，请重试')
     } finally {
       setBusy(false)
     }
@@ -78,11 +78,6 @@ export default function MemberActions(props: { selection: Selection<Member> }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </Show>
-      <Show when={error()}>
-        <p role="alert" class="field-error">
-          {error()}
-        </p>
       </Show>
       <Show when={selected().length > 0}>
         <div class="flex flex-wrap items-center gap-2 text-sm">

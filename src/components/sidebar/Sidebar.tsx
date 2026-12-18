@@ -1,13 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Button } from '@ui-sdk/solid/button'
-import {
-  Drawer,
-  DrawerBackdrop,
-  DrawerClose,
-  DrawerContent,
-  DrawerTitle,
-  DrawerTrigger,
-} from '@ui-sdk/solid/drawer'
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../sheet/Sheet'
 import { For, Loading, Show, createSignal, createUniqueId, onSettled } from 'solid-js'
 import type { ParentProps } from 'solid-js'
 
@@ -258,18 +251,17 @@ export function Sidebar(props: ParentProps<SidebarProps>) {
             <span class="i-lucide-panel-left size-4" aria-hidden="true" />
           </Button>
           <div class="sidebar-mobile min-w-0 items-center gap-2">
-            <Drawer side="start" modal open={mobileOpen()} onOpenChange={setMobileOpen}>
-              <DrawerTrigger class="sidebar-action" aria-label={`打开${props.navigationLabel}`}>
+            <Sheet side="start" open={mobileOpen()} onOpenChange={setMobileOpen}>
+              <SheetTrigger class="sidebar-action" aria-label={`打开${props.navigationLabel}`}>
                 <span class="i-lucide-panel-left size-4" aria-hidden="true" />
-              </DrawerTrigger>
-              <DrawerBackdrop class="bg-black/55" />
-              <DrawerContent class="sidebar-drawer flex flex-col p-2">
+              </SheetTrigger>
+              <SheetContent showCloseButton={false} class="sidebar-drawer p-2">
                 <div class="flex items-center justify-between gap-2">
                   <SidebarIdentity link={props.brand} onNavigate={closeOnNavigate} />
-                  <DrawerTitle class="sr-only">{props.navigationLabel}</DrawerTitle>
-                  <DrawerClose class="sidebar-action" aria-label={`关闭${props.navigationLabel}`}>
+                  <SheetTitle class="sr-only">{props.navigationLabel}</SheetTitle>
+                  <SheetClose class="sidebar-action" aria-label={`关闭${props.navigationLabel}`}>
                     <span class="i-lucide-x size-4" aria-hidden="true" />
-                  </DrawerClose>
+                  </SheetClose>
                 </div>
                 <div class="sidebar-scroll flex-1">
                   <SidebarNavigation
@@ -283,8 +275,8 @@ export function Sidebar(props: ParentProps<SidebarProps>) {
                     <AccountMenu account={props.account} onNavigate={closeOnNavigate} />
                   </Loading>
                 </footer>
-              </DrawerContent>
-            </Drawer>
+              </SheetContent>
+            </Sheet>
             <span class="truncate text-sm font-semibold">{props.brand.label}</span>
           </div>
           {props.toolbar}

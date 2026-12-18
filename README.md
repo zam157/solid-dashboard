@@ -118,6 +118,13 @@ CSV 使用当前图表的同一份数据，包含日期、成功登录次数、�
 
 ## 样式与检查
 
+| 浮层组件                                                   | 适用场景和用法                                                                                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Toast](src/components/toast/Toast.tsx)                    | 工作区只挂载一个 `Toaster`。在操作完成后调用 `toast.success('已保存')`，也支持 `info`、`warning`、`error` 和带操作按钮的提示。字段校验仍在表单内展示。 |
+| [Popover](src/components/popover/Popover.tsx)              | 图标选择等轻量操作。使用 `PopoverTrigger` 打开，`PopoverContent` 定位，`PopoverClose` 完成选择。                                                       |
+| [Sheet](src/components/sheet/Sheet.tsx)                    | 侧边面板，默认从末端滑入。移动端导航用 `side="start"`，已有关闭入口时给 `SheetContent` 设置 `showCloseButton={false}`。                                |
+| [ContextMenu](src/components/context-menu/ContextMenu.tsx) | 用 `ContextMenuTrigger` 包住右键或长按目标。可增加 `ContextMenuButton`，让触屏和键盘用户打开同一份菜单。                                               |
+
 [Dialog](src/components/dialog/Dialog.tsx) 组合使用 `DialogTrigger`、`DialogContent`、`DialogHeader`、`DialogTitle`、`DialogDescription` 和 `DialogFooter`。内容区支持 `sm`、`default` 和 `lg` 三种尺寸。自定义关闭入口时设置 `showCloseButton={false}`。表单继续使用 `ManageDialog` 管理提交与草稿。
 
 [AlertDialog](src/components/alert-dialog/AlertDialog.tsx) 用于需要明确确认的操作，搭配 `AlertDialogCancel` 和 `AlertDialogAction`。需要等待确认结果时可参考 [放弃修改确认框](src/components/workspace/DiscardDialog.tsx)。

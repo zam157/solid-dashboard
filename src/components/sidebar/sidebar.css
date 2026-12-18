@@ -128,8 +128,7 @@
 }
 
 .sidebar-drawer {
-  inline-size: min(var(--sidebar-width), calc(100vw - 2.5rem));
-  block-size: 100%;
+  --sheet-width: var(--sidebar-width, 16rem);
   border-inline-end: 1px solid var(--sidebar-border);
 }
 

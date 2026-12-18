@@ -1,0 +1,12 @@
+.sheet-content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sheet-content:where([data-side='left'], [data-side='right']) {
+  inline-size: min(var(--sheet-width, 24rem), 100vw - 2.5rem);
+  block-size: 100%;
+}
+.sheet-content:where([data-side='top'], [data-side='bottom']) {
+  inline-size: 100%;
+  max-block-size: 90dvh;
+}

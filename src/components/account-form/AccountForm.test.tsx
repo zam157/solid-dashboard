@@ -1,10 +1,15 @@
+import { toast, Toaster } from '../toast/Toast'
+import { stubPopover } from '../testing/test-popover'
 import { createAgent } from '@ui-sdk/solid/agent'
-import { cleanup, render, screen, fireEvent } from '@solidjs/testing-library'
+import { cleanup, render, screen, fireEvent, within } from '@solidjs/testing-library'
 import { afterEach, expect, it, vi } from 'vitest'
 import { schemas, FormError } from '../../lib/forms'
 import { CheckField, SubmitForm, TextField } from './AccountForm'
 
-afterEach(cleanup)
+afterEach(() => {
+  toast.dismiss()
+  cleanup()
+})
 
 it('submits custom grants through named fields without elevated options', async () => {
   const agent = createAgent()
@@ -31,6 +36,8 @@ it('submits custom grants through named fields without elevated options', async 
 })
 
 it('guards duplicate submits before the DOM updates and lets users retry after a failure', async () => {
+  stubPopover()
+  render(() => <Toaster />)
   const result = Promise.withResolvers<void>()
   const save = vi.fn(() => result.promise)
   render(() => (
@@ -43,11 +50,11 @@ it('guards duplicate submits before the DOM updates and lets users retry after a
   form.requestSubmit()
   expect(save).toHaveBeenCalledTimes(1)
   result.reject(new Error('请重试'))
-  expect(await screen.findByRole('alert')).toHaveTextContent('请重试')
+  expect(await within(form).findByRole('alert')).toHaveTextContent('请重试')
   expect(screen.getByLabelText('姓名')).toHaveValue('草稿')
   save.mockResolvedValueOnce()
   form.requestSubmit()
-  expect(await screen.findByRole('status')).toHaveTextContent('已保存')
+  expect(await screen.findByText('已保存')).toBeVisible()
   expect(save).toHaveBeenCalledTimes(2)
 })
 
@@ -81,6 +88,8 @@ it('shows all field errors, focuses the first one and accepts corrected values',
 })
 
 it('keeps the draft on a server-side field error and allows retry', async () => {
+  stubPopover()
+  render(() => <Toaster />)
   const save = vi
     .fn(async () => {})
     .mockRejectedValueOnce(new FormError({ name: '角色名称已存在' }))
